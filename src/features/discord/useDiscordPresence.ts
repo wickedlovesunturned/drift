@@ -1,14 +1,14 @@
 /**
  * Discord Rich Presence bridge (AMWin-RP patterns, not a copy):
  * Listening activity, details=title, state=artist, large_text=album,
- * Last.fm HTTPS cover as LargeImageKey when available, else portal asset,
+ * public HTTPS cover (iTunes, then Last.fm) as LargeImageKey, else portal asset,
  * millisecond timestamps while playing, ~5s refresh, clear on pause.
  */
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePlayer } from "../player/PlayerContext";
 import { useSettings } from "../settings/SettingsContext";
-import { fetchLastFmAlbumArt } from "../../lib/lastfm";
+import { fetchPublicAlbumArt, fetchSongLink } from "../../lib/albumArt";
 
 const REFRESH_MS = 5000;
 
@@ -19,6 +19,7 @@ interface PresencePayload {
   positionMs: number;
   durationMs: number;
   coverUrl?: string | null;
+  songUrl?: string | null;
   serverUrl: string;
   clientId: string;
   fallbackImageKey: string;
@@ -60,14 +61,7 @@ export function useDiscordPresence() {
       if (coverCacheRef.current.trackKey === trackKey) {
         return coverCacheRef.current.url;
       }
-      let url: string | null = null;
-      if (settings.lastFmApiKey.trim()) {
-        url = await fetchLastFmAlbumArt(
-          settings.lastFmApiKey,
-          current.artist || "",
-          current.album || "",
-        );
-      }
+      let url = await fetchPublicAlbumArt(current.artist || "", current.album || "", settings.lastFmApiKey);
       // Only use Navidrome covers if they are already public HTTPS (rare for self-host).
       if (!url && current.coverUrl?.startsWith("https://")) {
         url = current.coverUrl;
@@ -77,7 +71,10 @@ export function useDiscordPresence() {
     };
 
     const send = async () => {
-      const coverUrl = await resolveCover();
+      const [coverUrl, songUrl] = await Promise.all([
+        resolveCover(),
+        fetchSongLink(current.artist || "", current.title || ""),
+      ]);
       const payload: PresencePayload = {
         title: padDiscordText(current.title || "?"),
         artist: padDiscordText(current.artist || "Unknown Artist"),
@@ -85,6 +82,7 @@ export function useDiscordPresence() {
         positionMs: Math.floor(positionRef.current),
         durationMs: Math.floor(durationRef.current || (current.duration ?? 0) * 1000),
         coverUrl,
+        songUrl,
         serverUrl: settings.serverUrl,
         clientId: settings.discordClientId.trim(),
         fallbackImageKey: settings.discordFallbackImageKey || "app_logo",

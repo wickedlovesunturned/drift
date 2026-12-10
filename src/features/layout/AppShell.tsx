@@ -13,6 +13,7 @@ import { LyricsPanel } from "../lyrics/LyricsPanel";
 import { VolumeOsd } from "../player/VolumeOsd";
 import { usePlayer } from "../player/PlayerContext";
 import { useKeyboardShortcuts } from "../player/useKeyboardShortcuts";
+import { useTaskbarButtons } from "../player/useTaskbarButtons";
 import { useFavorites } from "../library/FavoritesContext";
 import { useSettings } from "../settings/SettingsContext";
 import { getPlaylists, type Playlist } from "../../lib/subsonic/client";
@@ -34,6 +35,7 @@ export function AppShell() {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [searchText, setSearchText] = useState(params.get("q") ?? "");
   const [playlistTick, setPlaylistTick] = useState(0);
+  useTaskbarButtons();
 
   useEffect(() => {
     setSearchText(params.get("q") ?? "");

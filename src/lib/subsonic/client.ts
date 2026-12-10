@@ -28,6 +28,7 @@ export interface Song {
   track?: number;
   duration?: number;
   year?: number;
+  genre?: string;
   /** File size in bytes (Subsonic Child.size) */
   size?: number;
   /** ISO timestamp set by the server when the song is starred. */
@@ -336,9 +337,10 @@ export async function getArtistInfo2(auth: AuthConfig, id: string): Promise<Arti
   }
 }
 
-export async function getRandomSongs(auth: AuthConfig, size = 20): Promise<Song[]> {
+export async function getRandomSongs(auth: AuthConfig, size = 20, genre?: string): Promise<Song[]> {
   const root = await request<{ randomSongs?: { song?: Song[] } }>(auth, "getRandomSongs", {
     size,
+    ...(genre ? { genre } : {}),
   });
   return root.randomSongs?.song ?? [];
 }

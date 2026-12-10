@@ -24,13 +24,13 @@ export function AutoDj() {
           <ToggleSwitch
             checked={autoDjEnabled}
             onChange={setAutoDjEnabled}
-            label="Enable Auto DJ"
-            description="Keeps the queue moving"
+            label="Autoplay"
+            description="Keep playing related music when your queue ends"
           />
-          <div className="segmented"><button type="button" className={autoDjMode === "similar" ? "active" : ""} onClick={() => setAutoDjMode("similar")}>Similar</button><button type="button" className={autoDjMode === "random" ? "active" : ""} onClick={() => setAutoDjMode("random")}>Random</button></div>
+          <div className="segmented"><button type="button" className={autoDjMode === "similar" ? "active" : ""} onClick={() => setAutoDjMode("similar")}>Similar</button><button type="button" className={autoDjMode === "genre" ? "active" : ""} onClick={() => setAutoDjMode("genre")}>Genre</button><button type="button" className={autoDjMode === "random" ? "active" : ""} onClick={() => setAutoDjMode("random")}>Random</button></div>
           <label>Items added<select value={autoDjCount} onChange={(e) => setAutoDjCount(Number(e.target.value))}>{[3, 5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
           <label>Start when this many remain<input type="range" min="1" max="5" value={autoDjTrigger} onChange={(e) => setAutoDjTrigger(Number(e.target.value))} /><small>{autoDjTrigger} song{autoDjTrigger === 1 ? "" : "s"} left</small></label>
-          {autoDjMode === "similar" && <p className="muted">Similar mode uses your server’s recommendation data. Random mode works on more Subsonic servers.</p>}
+          <p className="muted">{autoDjMode === "genre" ? "Plays more from the genre you’ve been listening to." : autoDjMode === "similar" ? "Uses your server’s recommendation data, then falls back to the same genre." : "Anything from your library."}</p>
       </PlayerPopover>
     </div>
   );

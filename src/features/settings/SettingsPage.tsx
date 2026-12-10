@@ -3,8 +3,10 @@ import { useSettings, type AppSettings } from "./SettingsContext";
 import { invoke } from "@tauri-apps/api/core";
 import { APP_NAME, SERVER_URL_EXAMPLE } from "../../lib/constants";
 import { getLastFmSession } from "../../lib/lastfm";
-import { ToggleSwitch } from "./ToggleSwitch";
 import { UpdateCard } from "../updates/UpdateCard";
+import { Row, Section, SettingsSearchProvider, Switch } from "./SettingsList";
+import { usePlayer, type AutoDjMode } from "../player/PlayerContext";
+import { useTheme } from "../theme/ThemeContext";
 
 interface DiscordStatus {
   connected: boolean;
@@ -12,12 +14,12 @@ interface DiscordStatus {
   lastError?: string | null;
 }
 
-function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
-  return <span className={`status-badge${ok ? " ok" : ""}`}>{label}</span>;
-}
-
 export function SettingsPage() {
+  const { theme, openEditor } = useTheme();
   const { settings, save } = useSettings();
+  const { autoDjEnabled, autoDjMode, setAutoDjEnabled, setAutoDjMode } = usePlayer();
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [form, setForm] = useState<AppSettings>({ ...settings, lastFmPassword: "" });
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -112,219 +114,264 @@ export function SettingsPage() {
 
   const lastFmConnected = Boolean(form.lastFmSessionKey.trim());
 
+  // The password field is write-only, so it never counts as an unsaved change on its own.
+  const dirty = (Object.keys(settings) as (keyof AppSettings)[]).some(
+    (key) => key !== "lastFmPassword" && form[key] !== settings[key],
+  );
+
+  const field = (key: keyof AppSettings, type = "text", placeholder?: string) => (
+    <input
+      className="s-input"
+      type={type}
+      placeholder={placeholder}
+      value={String(form[key] ?? "")}
+      onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      spellCheck={false}
+    />
+  );
+
+  const themeSwatch = theme.colors.length
+    ? `linear-gradient(${theme.angle}deg, ${theme.colors.join(", ")}${theme.colors.length === 1 ? `, ${theme.colors[0]}` : ""})`
+    : "var(--base)";
+
   return (
     <div className="settings-page">
-      <h1 className="section-title">Settings</h1>
-      <p className="section-sub">Server, scrobbling, and integrations.</p>
-
-      <form className="settings-stack" onSubmit={onSubmit}>
-        <section className="settings-card">
-          <header className="settings-card-head">
-            <h2>Navidrome</h2>
-            <p className="muted">Your music server connection.</p>
-          </header>
-          <div className="form">
-            <label>
-              Server URL
-              <input
-                type="url"
-                required
-                placeholder={SERVER_URL_EXAMPLE}
-                value={form.serverUrl}
-                onChange={(e) => setForm({ ...form, serverUrl: e.target.value })}
-              />
-            </label>
-            <label>
-              Username
-              <input
-                type="text"
-                required
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                required
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </label>
-          </div>
-        </section>
-
-        <section className="settings-card">
-          <header className="settings-card-head">
-            <div className="settings-card-title-row">
-              <h2>Discord</h2>
-              {discord && (
-                <StatusBadge
-                  ok={discord.connected}
-                  label={discord.connected ? "Connected" : "Not connected"}
-                />
-              )}
-            </div>
-            <p className="muted">Rich Presence while you listen.</p>
-          </header>
-
-          <ToggleSwitch
-            checked={form.discordShowListening}
-            onChange={(discordShowListening) => setForm({ ...form, discordShowListening })}
-            label="Show what I'm listening to"
-            description="Requires Discord desktop. Create an app in the Developer Portal and paste its Client ID below."
-          />
-
-          <div className={`settings-fields${form.discordShowListening ? "" : " collapsed"}`}>
-            <label>
-              Application Client ID
-              <input
-                type="text"
-                placeholder="From Discord Developer Portal"
-                value={form.discordClientId}
-                onChange={(e) => setForm({ ...form, discordClientId: e.target.value })}
-              />
-            </label>
-            <label>
-              Fallback image asset key
-              <input
-                type="text"
-                value={form.discordFallbackImageKey}
-                onChange={(e) =>
-                  setForm({ ...form, discordFallbackImageKey: e.target.value })
+      <header className="s-header">
+        <h1>Settings</h1>
+        <div className={`s-search${searchOpen ? " open" : ""}`}>
+          {searchOpen && (
+            <input
+              autoFocus
+              placeholder="Search settings"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setQuery("");
+                  setSearchOpen(false);
                 }
-              />
-            </label>
-            <label>
-              Last.fm API key
-              <input
-                type="text"
-                placeholder="Optional — for album art in Discord"
-                value={form.lastFmApiKey}
-                onChange={(e) => setForm({ ...form, lastFmApiKey: e.target.value })}
-              />
-            </label>
-            <p className="field-hint muted">
-              Upload a square image named <code>app_logo</code> under Rich Presence → Art Assets.
-              Last.fm keys come from{" "}
-              <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">
-                last.fm/api
-              </a>
-              .
-            </p>
-            {discord?.lastError && (
-              <p className="error compact">{discord.lastError}</p>
-            )}
-            <button
-              className="btn secondary"
-              type="button"
-              disabled={testing || !form.discordClientId.trim()}
-              onClick={() => void onTestDiscord()}
-            >
-              {testing ? "Testing…" : "Test Discord"}
-            </button>
-          </div>
-        </section>
-
-        <section className="settings-card">
-          <header className="settings-card-head">
-            <div className="settings-card-title-row">
-              <h2>Last.fm</h2>
-              <StatusBadge
-                ok={lastFmConnected}
-                label={lastFmConnected ? "Connected" : "Not connected"}
-              />
-            </div>
-            <p className="muted">Scrobble plays to your Last.fm profile.</p>
-          </header>
-
-          <ToggleSwitch
-            checked={form.lastFmScrobbleEnabled}
-            onChange={(lastFmScrobbleEnabled) => setForm({ ...form, lastFmScrobbleEnabled })}
-            label="Enable scrobbling"
-            description="Sends now playing and scrobbles when you've listened long enough."
-            disabled={!lastFmConnected}
-          />
-
-          <div className="settings-fields">
-            <label>
-              API key
-              <input
-                type="text"
-                value={form.lastFmApiKey}
-                onChange={(e) => setForm({ ...form, lastFmApiKey: e.target.value })}
-              />
-            </label>
-            <label>
-              Shared secret
-              <input
-                type="password"
-                value={form.lastFmApiSecret}
-                onChange={(e) => setForm({ ...form, lastFmApiSecret: e.target.value })}
-              />
-            </label>
-            <label>
-              Username
-              <input
-                type="text"
-                value={form.lastFmUsername}
-                onChange={(e) => setForm({ ...form, lastFmUsername: e.target.value })}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                placeholder={lastFmConnected ? "Leave blank to keep session" : "Last.fm password"}
-                value={form.lastFmPassword}
-                onChange={(e) => setForm({ ...form, lastFmPassword: e.target.value })}
-              />
-            </label>
-            <button
-              className="btn secondary"
-              type="button"
-              disabled={
-                connectingLastFm ||
-                !form.lastFmApiKey.trim() ||
-                !form.lastFmApiSecret.trim() ||
-                !form.lastFmUsername.trim() ||
-                !form.lastFmPassword
-              }
-              onClick={() => void onConnectLastFm()}
-            >
-              {connectingLastFm ? "Connecting…" : lastFmConnected ? "Reconnect Last.fm" : "Connect Last.fm"}
-            </button>
-          </div>
-        </section>
-
-        {error && <p className="error">{error}</p>}
-        {message && <p className="success-msg">{message}</p>}
-
-        <div className="settings-save-bar">
-          <button className="btn" type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save settings"}
+              }}
+              onBlur={() => {
+                if (!query) setSearchOpen(false);
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            title="Search settings"
+            onClick={() => setSearchOpen((open) => !open || Boolean(query))}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
           </button>
         </div>
-      </form>
+      </header>
 
-      <UpdateCard />
+      <SettingsSearchProvider value={query.trim()}>
+        <form className="s-list" onSubmit={onSubmit}>
+          <Section title="Server">
+            <Row label="Server URL" description="Your Navidrome or Subsonic server." keywords="navidrome subsonic address">
+              {field("serverUrl", "url", SERVER_URL_EXAMPLE)}
+            </Row>
+            <Row label="Username" keywords="login account">
+              {field("username")}
+            </Row>
+            <Row label="Password" keywords="login account">
+              {field("password", "password")}
+            </Row>
+          </Section>
 
-      <section className="settings-card shortcuts">
-        <h2 className="panel-title">Keyboard shortcuts</h2>
-        <dl className="shortcut-list">
-          {SHORTCUTS.map(([keys, label]) => (
-            <div className="shortcut" key={label}>
-              <dt>
-                {keys.map((key) => (
-                  <kbd key={key}>{key}</kbd>
-                ))}
-              </dt>
-              <dd>{label}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+          <Section title="Playback">
+            <Row
+              label="Autoplay"
+              description="When your queue ends, keep playing music related to what you were listening to."
+              keywords="auto dj queue similar"
+            >
+              <Switch checked={autoDjEnabled} onChange={setAutoDjEnabled} label="Autoplay" />
+            </Row>
+            <Row label="Autoplay picks from" description="Where related songs come from." keywords="auto dj similar genre random">
+              <select
+                className="s-select"
+                value={autoDjMode}
+                disabled={!autoDjEnabled}
+                onChange={(e) => setAutoDjMode(e.target.value as AutoDjMode)}
+              >
+                <option value="similar">Similar songs</option>
+                <option value="genre">Same genre</option>
+                <option value="random">Anything</option>
+              </select>
+            </Row>
+          </Section>
+
+          <Section title="Appearance">
+            <Row
+              label="Theme"
+              description="Background colors, gradient, accent, and light or dark mode."
+              keywords="color colour gradient dark light accent customize"
+            >
+              <span className="s-theme-swatch" style={{ background: themeSwatch }}>
+                <span style={{ background: theme.accent }} />
+              </span>
+              <button type="button" className="pill-btn" onClick={openEditor}>
+                Customize
+              </button>
+            </Row>
+          </Section>
+
+          <Section title="Discord">
+            <Row
+              label="Show what I'm listening to"
+              description={
+                discord ? (
+                  <span className={discord.connected ? "s-ok" : undefined}>
+                    {discord.connected ? "Connected to Discord." : "Not connected. Discord desktop must be running."}
+                  </span>
+                ) : (
+                  "Rich Presence on your Discord profile."
+                )
+              }
+              keywords="rich presence status"
+            >
+              <Switch
+                checked={form.discordShowListening}
+                onChange={(discordShowListening) => setForm({ ...form, discordShowListening })}
+                label="Show what I'm listening to"
+              />
+            </Row>
+            {form.discordShowListening && (
+              <>
+                <Row label="Application ID" description="From your app in the Discord Developer Portal." keywords="client id discord">
+                  {field("discordClientId", "text", "Application ID")}
+                </Row>
+                <Row
+                  label="Fallback image"
+                  searchText="Fallback image asset key"
+                  description={
+                    <>
+                      Name of an image under Rich Presence → Art Assets, shown when no cover art is found.
+                    </>
+                  }
+                  keywords="asset key logo app_logo"
+                >
+                  {field("discordFallbackImageKey")}
+                </Row>
+                {discord?.lastError && (
+                  <Row label="Last error" description={<span className="s-error">{discord.lastError}</span>} />
+                )}
+                <Row label="Test connection" description="Sends a test presence to your Discord profile." keywords="discord">
+                  <button
+                    className="pill-btn"
+                    type="button"
+                    disabled={testing || !form.discordClientId.trim()}
+                    onClick={() => void onTestDiscord()}
+                  >
+                    {testing ? "Testing…" : "Test"}
+                  </button>
+                </Row>
+              </>
+            )}
+          </Section>
+
+          <Section title="Last.fm">
+            <Row
+              label="Scrobbling"
+              description={
+                lastFmConnected ? (
+                  <span className="s-ok">Connected. Plays are scrobbled once you've listened long enough.</span>
+                ) : (
+                  "Connect your account below to scrobble plays."
+                )
+              }
+              keywords="lastfm scrobble"
+            >
+              <Switch
+                checked={form.lastFmScrobbleEnabled}
+                onChange={(lastFmScrobbleEnabled) => setForm({ ...form, lastFmScrobbleEnabled })}
+                label="Scrobbling"
+                disabled={!lastFmConnected}
+              />
+            </Row>
+            <Row
+              label="API key"
+              description={
+                <>
+                  Get one at{" "}
+                  <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">
+                    last.fm/api
+                  </a>
+                  .
+                </>
+              }
+              keywords="lastfm"
+            >
+              {field("lastFmApiKey")}
+            </Row>
+            <Row label="Shared secret" keywords="lastfm">
+              {field("lastFmApiSecret", "password")}
+            </Row>
+            <Row label="Last.fm username" keywords="lastfm">
+              {field("lastFmUsername")}
+            </Row>
+            <Row label="Last.fm password" keywords="lastfm">
+              {field("lastFmPassword", "password", lastFmConnected ? "Leave blank to keep session" : "Password")}
+            </Row>
+            <Row label={lastFmConnected ? "Reconnect account" : "Connect account"} keywords="lastfm login">
+              <button
+                className="pill-btn"
+                type="button"
+                disabled={
+                  connectingLastFm ||
+                  !form.lastFmApiKey.trim() ||
+                  !form.lastFmApiSecret.trim() ||
+                  !form.lastFmUsername.trim() ||
+                  !form.lastFmPassword
+                }
+                onClick={() => void onConnectLastFm()}
+              >
+                {connectingLastFm ? "Connecting…" : lastFmConnected ? "Reconnect" : "Connect"}
+              </button>
+            </Row>
+          </Section>
+
+          <UpdateCard />
+
+          <Section title="Keyboard shortcuts">
+            {SHORTCUTS.map(([keys, label]) => (
+              <Row key={label} label={label} keywords={`shortcut hotkey ${keys.join(" ")}`}>
+                <span className="s-keys">
+                  {keys.map((key) => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}
+                </span>
+              </Row>
+            ))}
+          </Section>
+
+          {(error || message) && (
+            <p className={error ? "s-toast error" : "s-toast"} role="status">
+              {error ?? message}
+            </p>
+          )}
+
+          <div className={`s-savebar${dirty ? " visible" : ""}`} aria-hidden={!dirty}>
+            <span>You have unsaved changes</span>
+            <button
+              type="button"
+              className="pill-btn"
+              tabIndex={dirty ? 0 : -1}
+              onClick={() => setForm({ ...settings, lastFmPassword: "" })}
+            >
+              Discard
+            </button>
+            <button type="submit" className="pill-btn primary" disabled={saving} tabIndex={dirty ? 0 : -1}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+      </SettingsSearchProvider>
     </div>
   );
 }

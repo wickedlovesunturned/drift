@@ -22,7 +22,13 @@ pub struct PresencePayload {
     pub fallback_image_key: String,
     #[serde(default)]
     pub paused: bool,
+    /// Public page for the current song (Apple Music), shown as a presence button.
+    #[serde(default)]
+    pub song_url: Option<String>,
 }
+
+/// Where the "Get drift" button points.
+const GET_DRIFT_URL: &str = "https://github.com/wickedlovesunturned/drift/releases/latest";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -117,7 +123,7 @@ struct OwnedActivityParts {
     large_text: String,
     start: Option<i64>,
     end: Option<i64>,
-    button_url: Option<String>,
+    song_url: Option<String>,
 }
 
 fn parts_from_payload(payload: &PresencePayload) -> OwnedActivityParts {
@@ -131,14 +137,12 @@ fn parts_from_payload(payload: &PresencePayload) -> OwnedActivityParts {
     };
 
     // Discord buttons require https:// URLs. Never attach http:// (would fail SET_ACTIVITY).
-    let button_url = {
-        let url = payload.server_url.trim();
-        if url.starts_with("https://") {
-            Some(url.to_string())
-        } else {
-            None
-        }
-    };
+    let song_url = payload
+        .song_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| u.starts_with("https://") && u.len() <= 512)
+        .map(str::to_string);
 
     OwnedActivityParts {
         details: pad_min2(truncate(&payload.title, 128)),
@@ -147,7 +151,7 @@ fn parts_from_payload(payload: &PresencePayload) -> OwnedActivityParts {
         large_text: pad_min2(truncate(&payload.album, 128)),
         start,
         end,
-        button_url,
+        song_url,
     }
 }
 
@@ -214,10 +218,14 @@ fn set_activity_with_parts(
         activity = activity.timestamps(Timestamps::new().start(start).end(end));
     }
 
+    // Discord shows at most two buttons, and only to people viewing your profile.
     if with_buttons {
-        if let Some(ref url) = parts.button_url {
-            activity = activity.buttons(vec![Button::new("Open drift", url.as_str())]);
+        let mut buttons = Vec::with_capacity(2);
+        if let Some(ref url) = parts.song_url {
+            buttons.push(Button::new("Listen on Apple Music", url.as_str()));
         }
+        buttons.push(Button::new("Get drift", GET_DRIFT_URL));
+        activity = activity.buttons(buttons);
     }
 
     client.set_activity(activity).map_err(|e| e.to_string())
@@ -235,7 +243,7 @@ pub fn set_presence(state: &SharedDiscord, payload: PresencePayload) -> Result<(
 
     // Prefer Listening (AMWin-RP). Fall back: no buttons, then Playing type, then reconnect.
     let attempts: [(bool, bool); 3] = [
-        (parts.button_url.is_some(), true),
+        (true, true),
         (false, true),
         (false, false),
     ];
