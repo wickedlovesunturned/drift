@@ -46,6 +46,11 @@ pub struct SettingsPayload {
     pub last_fm_scrobble_enabled: bool,
 }
 
+/// drift's own Discord application. Users can still override it in Settings.
+pub const DEFAULT_DISCORD_CLIENT_ID: &str = "1580631938161442958";
+/// Application IDs that were replaced; saved settings still holding one are moved to the default.
+const RETIRED_DISCORD_CLIENT_IDS: &[&str] = &["1537134418177826957"];
+
 fn config_path() -> Result<PathBuf, String> {
     let dir = dirs::config_dir()
         .ok_or_else(|| "Could not resolve config directory".to_string())?
@@ -59,6 +64,7 @@ fn load_file_settings() -> Result<AppSettings, String> {
     if !path.exists() {
         return Ok(AppSettings {
             discord_fallback_image_key: "app_logo".to_string(),
+            discord_client_id: DEFAULT_DISCORD_CLIENT_ID.to_string(),
             ..Default::default()
         });
     }
@@ -66,6 +72,10 @@ fn load_file_settings() -> Result<AppSettings, String> {
     let mut settings: AppSettings = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
     if settings.discord_fallback_image_key.is_empty() {
         settings.discord_fallback_image_key = "app_logo".to_string();
+    }
+    let id = settings.discord_client_id.trim();
+    if id.is_empty() || RETIRED_DISCORD_CLIENT_IDS.contains(&id) {
+        settings.discord_client_id = DEFAULT_DISCORD_CLIENT_ID.to_string();
     }
     Ok(settings)
 }

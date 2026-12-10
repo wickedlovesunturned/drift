@@ -1,6 +1,8 @@
 mod discord;
 mod session;
 mod settings;
+#[cfg(windows)]
+mod thumbbar;
 
 use discord::{DiscordState, DiscordStatus, PresencePayload, SharedDiscord};
 use session::PlaybackSession;
@@ -82,9 +84,22 @@ fn discord_test(app: tauri::AppHandle) -> Result<DiscordStatus, String> {
         client_id: settings.discord_client_id,
         fallback_image_key: settings.discord_fallback_image_key,
         paused: false,
+        song_url: None,
     };
     discord::set_presence(&state, payload)?;
     Ok(discord::status(&state, settings.discord_show_listening))
+}
+
+/// Refresh the taskbar hover buttons (Windows only; no-op elsewhere).
+#[tauri::command]
+fn thumbbar_update(
+    #[allow(unused_variables)] app: tauri::AppHandle,
+    #[allow(unused_variables)] playing: bool,
+    #[allow(unused_variables)] favorite: bool,
+    #[allow(unused_variables)] has_track: bool,
+) {
+    #[cfg(windows)]
+    thumbbar::update(&app, playing, favorite, has_track);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -99,6 +114,13 @@ pub fn run() {
 
     builder
         .manage(Mutex::new(DiscordState::new()) as SharedDiscord)
+        .setup(|_app| {
+            #[cfg(windows)]
+            if let Err(e) = thumbbar::install(_app.handle()) {
+                eprintln!("[thumbbar] {e}");
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             settings_get,
             settings_set,
@@ -107,7 +129,8 @@ pub fn run() {
             discord_set_presence,
             discord_clear_presence,
             discord_status,
-            discord_test
+            discord_test,
+            thumbbar_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
