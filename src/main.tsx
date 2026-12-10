@@ -6,7 +6,12 @@ import { SettingsProvider } from "./features/settings/SettingsContext";
 import { PlayerProvider } from "./features/player/PlayerContext";
 import { FavoritesProvider } from "./features/library/FavoritesContext";
 import { UpdaterProvider } from "./features/updates/UpdaterContext";
+import { ThemeProvider } from "./features/theme/ThemeContext";
+import { applyTheme, loadTheme } from "./features/theme/theme";
 import "./styles.css";
+
+// Paint the saved theme before React renders so there is no flash of the default colors.
+applyTheme(loadTheme());
 
 // Desktop app — block the browser/WebView default context menu.
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -18,7 +23,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <SettingsProvider>
           <FavoritesProvider>
             <PlayerProvider>
-              <App />
+              <ThemeProvider>
+                <App />
+              </ThemeProvider>
             </PlayerProvider>
           </FavoritesProvider>
         </SettingsProvider>

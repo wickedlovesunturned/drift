@@ -38,7 +38,7 @@ const defaultSettings: AppSettings = {
   serverUrl: "",
   username: "",
   password: "",
-  discordClientId: "",
+  discordClientId: "1580631938161442958",
   discordShowListening: false,
   discordFallbackImageKey: "app_logo",
   lastFmApiKey: "",
