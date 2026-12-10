@@ -10,7 +10,8 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Song } from "../../lib/subsonic/client";
-import { coverArtUrl, getRandomSongs, getSimilarSongs, streamUrl } from "../../lib/subsonic/client";
+import { coverArtUrl, streamUrl } from "../../lib/subsonic/client";
+import { buildSources, pickAutoplaySongs } from "./autoplay";
 import { useSettings } from "../settings/SettingsContext";
 import { useMediaSession } from "./useMediaSession";
 
@@ -26,7 +27,28 @@ export interface PlaybackSource {
 
 export type RepeatMode = "off" | "all" | "one";
 export type LyricsMode = "off" | "side" | "full";
-export type AutoDjMode = "similar" | "random";
+export type AutoDjMode = "similar" | "genre" | "random";
+
+const AUTO_DJ_KEY = "drift.autoplay";
+
+interface AutoDjPrefs {
+  enabled: boolean;
+  mode: AutoDjMode;
+  count: number;
+  trigger: number;
+}
+
+const AUTO_DJ_DEFAULTS: AutoDjPrefs = { enabled: true, mode: "similar", count: 10, trigger: 2 };
+
+function loadAutoDjPrefs(): AutoDjPrefs {
+  try {
+    const raw = localStorage.getItem(AUTO_DJ_KEY);
+    if (!raw) return AUTO_DJ_DEFAULTS;
+    return { ...AUTO_DJ_DEFAULTS, ...(JSON.parse(raw) as Partial<AutoDjPrefs>) };
+  } catch {
+    return AUTO_DJ_DEFAULTS;
+  }
+}
 
 /** Volume moves in 5% notches so the readout is always a round number. */
 export const VOLUME_STEP = 0.05;
@@ -125,6 +147,7 @@ function toSessionTrack(track: PlayerTrack): PlayerTrack {
     track: track.track,
     duration: track.duration,
     year: track.year,
+    genre: track.genre,
     size: track.size,
   };
 }
@@ -226,10 +249,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [artworkUrl, setArtworkUrl] = useState<string | undefined>();
   const [sleepTimerEndsAt, setSleepTimerEndsAt] = useState<number | null>(null);
   const sleepTimerEndsAtRef = useRef<number | null>(null);
-  const [autoDjEnabled, setAutoDjEnabledState] = useState(false);
-  const [autoDjMode, setAutoDjModeState] = useState<AutoDjMode>("similar");
-  const [autoDjCount, setAutoDjCountState] = useState(5);
-  const [autoDjTrigger, setAutoDjTriggerState] = useState(2);
+  const [autoDjPrefs] = useState(loadAutoDjPrefs);
+  const [autoDjEnabled, setAutoDjEnabledState] = useState(autoDjPrefs.enabled);
+  const [autoDjMode, setAutoDjModeState] = useState<AutoDjMode>(autoDjPrefs.mode);
+  const [autoDjCount, setAutoDjCountState] = useState(autoDjPrefs.count);
+  const [autoDjTrigger, setAutoDjTriggerState] = useState(autoDjPrefs.trigger);
   const autoDjLoadingRef = useRef(false);
   sleepTimerEndsAtRef.current = sleepTimerEndsAt;
 
@@ -560,21 +584,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const appendAutoDj = useCallback(async () => {
     if (!auth || !autoDjEnabled || autoDjLoadingRef.current || queueRef.current.length === 0) return;
+    // Repeat means the listener wants this queue looped, not extended.
+    if (repeatRef.current !== "off") return;
     if (queueRef.current.length - currentIndexRef.current - 1 > autoDjTrigger) return;
     const track = queueRef.current[currentIndexRef.current];
     if (!track) return;
     autoDjLoadingRef.current = true;
     try {
-      let songs: Song[];
-      if (autoDjMode === "similar" && track.id) {
-        try {
-          songs = await getSimilarSongs(auth, track.id, autoDjCount * 3);
-        } catch {
-          songs = await getRandomSongs(auth, autoDjCount * 3);
-        }
-      } else {
-        songs = await getRandomSongs(auth, autoDjCount * 3);
-      }
+      const recent = queueRef.current.slice(Math.max(0, currentIndexRef.current - 9), currentIndexRef.current + 1);
+      const songs: Song[] = await pickAutoplaySongs(
+        autoDjMode,
+        buildSources(auth, track, recent, autoDjCount * 3),
+      );
       const existing = new Set(queueRef.current.map((item) => item.id));
       const additions = await Promise.all(songs
         .filter((song) => !existing.has(song.id))
@@ -589,7 +610,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     } finally {
       autoDjLoadingRef.current = false;
     }
-  }, [auth, autoDjEnabled, autoDjMode, autoDjCount, autoDjTrigger]);
+  }, [auth, autoDjEnabled, autoDjMode, autoDjCount, autoDjTrigger, repeat]);
+
+  useEffect(() => {
+    try {
+      const prefs: AutoDjPrefs = { enabled: autoDjEnabled, mode: autoDjMode, count: autoDjCount, trigger: autoDjTrigger };
+      localStorage.setItem(AUTO_DJ_KEY, JSON.stringify(prefs));
+    } catch {
+      /* storage unavailable: prefs just won't persist */
+    }
+  }, [autoDjEnabled, autoDjMode, autoDjCount, autoDjTrigger]);
 
   useEffect(() => {
     void appendAutoDj();

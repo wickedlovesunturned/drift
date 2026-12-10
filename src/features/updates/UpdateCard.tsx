@@ -1,5 +1,6 @@
 import { useUpdater } from "./UpdaterContext";
 import { APP_NAME } from "../../lib/constants";
+import { Row, Section } from "../settings/SettingsList";
 
 /** "Updates" section of the Settings page. */
 export function UpdateCard() {
@@ -17,57 +18,44 @@ export function UpdateCard() {
   } = useUpdater();
 
   const busy = stage === "checking" || stage === "downloading" || stage === "installing";
+  const updating = stage === "available" || stage === "downloading" || stage === "installing";
+
+  let status = `${APP_NAME} checks on launch and updates in place. Your settings, server and queue are kept.`;
+  if (stage === "current") status = "You're on the latest version.";
+  else if (stage === "ready") status = `Update installed. Restart ${APP_NAME} to finish.`;
+  else if (updating) status = notes ? `Version ${newVersion} is available. ${notes}` : `Version ${newVersion} is available.`;
 
   return (
-    <section className="settings-card update-card">
-      <header className="settings-card-head">
-        <div className="settings-card-title-row">
-          <h2>Updates</h2>
-          <span className={`status-badge${stage === "current" ? " ok" : ""}`}>
-            {currentVersion ? `v${currentVersion}` : "—"}
-          </span>
-        </div>
-        <p className="muted">
-          {APP_NAME} checks for a new version on launch and installs it in place — your settings,
-          server and queue are kept.
-        </p>
-      </header>
-
-      {(stage === "available" || stage === "downloading" || stage === "installing") && (
-        <div className="update-row">
-          <p className="update-row-title">Version {newVersion} available</p>
-          {notes && <p className="muted update-notes">{notes}</p>}
-          {(stage === "downloading" || stage === "installing") && (
-            <div className="update-progress">
-              <div
-                className={`update-progress-fill${progress === null ? " indeterminate" : ""}`}
-                style={progress === null ? undefined : { width: `${progress}%` }}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {stage === "current" && <p className="success-msg">You're on the latest version.</p>}
-      {stage === "ready" && (
-        <p className="success-msg">Update installed. Restart {APP_NAME} to finish.</p>
-      )}
-      {stage === "error" && error && (
-        <p className={errorBenign ? "muted update-note-line" : "error"}>{error}</p>
-      )}
-
-      <div className="update-actions">
+    <Section title="Updates">
+      <Row
+        label={`Version ${currentVersion ?? "—"}`}
+        searchText="version update"
+        description={
+          <>
+            <span className={stage === "current" || stage === "ready" ? "s-ok" : undefined}>{status}</span>
+            {stage === "error" && error && (
+              <span className={errorBenign ? "" : "s-error"}>
+                <br />
+                {error}
+              </span>
+            )}
+            {(stage === "downloading" || stage === "installing") && (
+              <span className="update-progress">
+                <span
+                  className={`update-progress-fill${progress === null ? " indeterminate" : ""}`}
+                  style={progress === null ? undefined : { width: `${progress}%` }}
+                />
+              </span>
+            )}
+          </>
+        }
+      >
         {stage === "ready" ? (
-          <button className="btn" type="button" onClick={() => void restart()}>
+          <button className="pill-btn primary" type="button" onClick={() => void restart()}>
             Restart now
           </button>
-        ) : stage === "available" || stage === "downloading" || stage === "installing" ? (
-          <button
-            className="btn"
-            type="button"
-            disabled={busy}
-            onClick={() => void downloadAndInstall()}
-          >
+        ) : updating ? (
+          <button className="pill-btn primary" type="button" disabled={busy} onClick={() => void downloadAndInstall()}>
             {stage === "downloading"
               ? progress === null
                 ? "Downloading…"
@@ -77,16 +65,11 @@ export function UpdateCard() {
                 : `Update to ${newVersion}`}
           </button>
         ) : (
-          <button
-            className="btn secondary"
-            type="button"
-            disabled={busy}
-            onClick={() => void checkForUpdate()}
-          >
+          <button className="pill-btn" type="button" disabled={busy} onClick={() => void checkForUpdate()}>
             {stage === "checking" ? "Checking…" : "Check for updates"}
           </button>
         )}
-      </div>
-    </section>
+      </Row>
+    </Section>
   );
 }
