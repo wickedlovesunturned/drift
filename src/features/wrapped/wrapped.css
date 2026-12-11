@@ -224,26 +224,6 @@
   opacity: 0.6;
 }
 
-/* A giant word bleeding off the right edge, drawn as an outline. */
-.w-ghost {
-  position: absolute;
-  right: -0.08em;
-  bottom: -0.2em;
-  font-size: clamp(8rem, 26vw, 24rem);
-  font-weight: 800;
-  letter-spacing: -0.06em;
-  line-height: 1;
-  color: transparent;
-  -webkit-text-stroke: 2px color-mix(in srgb, var(--w-ink) 16%, transparent);
-  animation: w-drift 9s linear forwards;
-  pointer-events: none;
-}
-
-@keyframes w-drift {
-  from { transform: translateX(6%); }
-  to { transform: translateX(0); }
-}
-
 /* Covers ------------------------------------------------------------------ */
 .w-cover {
   display: grid;
@@ -716,8 +696,276 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-in, .w-heat-cell, .w-bar span, .w-intro-cover, .w-ghost {
+  .w-in, .w-heat-cell, .w-bar span, .w-intro-cover {
     animation-duration: 1ms;
     animation-delay: 0ms;
   }
+}
+
+/* Art layer --------------------------------------------------------------- */
+.w-art {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Film grain over every slide, under the chrome. */
+.wrapped::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.w-burst {
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--burst) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, #000 30%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, #000 30%, transparent 70%);
+  opacity: 0;
+  animation: w-art-in 1400ms var(--w-ease) 200ms forwards, w-spin 90s linear infinite;
+}
+
+.w-burst.tone-ink { --burst: color-mix(in srgb, var(--w-ink) 9%, transparent); }
+.w-burst.tone-pop { --burst: color-mix(in srgb, var(--w-pop) 15%, transparent); }
+
+@keyframes w-art-in {
+  to { opacity: 1; }
+}
+
+@keyframes w-spin {
+  to { rotate: 360deg; }
+}
+
+.w-marquee {
+  left: -10%;
+  width: 120%;
+  overflow: hidden;
+  padding: clamp(10px, 1.4vh, 18px) 0;
+  background: var(--w-ink);
+  color: var(--w-bg);
+  opacity: 0;
+  animation: w-art-in 700ms var(--w-ease) 400ms forwards;
+}
+
+.w-marquee.tone-pop {
+  background: var(--w-pop);
+}
+
+.w-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: w-scroll 38s linear infinite;
+}
+
+.w-marquee.reverse .w-marquee-track {
+  animation-direction: reverse;
+}
+
+.w-marquee-track span {
+  font-size: clamp(1.2rem, 2.2vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  white-space: pre;
+}
+
+@keyframes w-scroll {
+  to { transform: translateX(-50%); }
+}
+
+.w-rings span {
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--w-pop) 55%, transparent);
+  border-radius: 50%;
+  opacity: 0;
+  animation: w-ripple 6s var(--w-ease) infinite;
+  animation-delay: calc(var(--i) * 1.5s);
+}
+
+@keyframes w-ripple {
+  0% { transform: scale(0.15); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+.w-vinyl {
+  opacity: 0;
+  animation: w-vinyl-in 1300ms var(--w-ease) 300ms forwards;
+}
+
+@keyframes w-vinyl-in {
+  from { opacity: 0; transform: translateX(30%) rotate(40deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.w-vinyl-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 30deg, transparent 0 40deg, rgba(255, 255, 255, 0.1) 60deg, transparent 80deg 220deg, rgba(255, 255, 255, 0.07) 240deg, transparent 260deg),
+    repeating-radial-gradient(circle, #0a0a0c 0 2px, #17161b 2px 4px);
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.8);
+  animation: w-spin 7s linear infinite;
+}
+
+.w-vinyl-label {
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--w-pop);
+}
+
+.w-vinyl-label .w-cover {
+  width: 100%;
+  border-radius: 0;
+}
+
+.w-vinyl-label::after {
+  content: "";
+  position: absolute;
+  inset: 45%;
+  border-radius: 50%;
+  background: #0a0a0c;
+}
+
+.w-dial svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.w-dial-face {
+  fill: color-mix(in srgb, var(--w-ink) 5%, transparent);
+  stroke: color-mix(in srgb, var(--w-ink) 25%, transparent);
+  stroke-width: 1.5;
+}
+
+.w-dial line {
+  stroke: color-mix(in srgb, var(--w-ink) 35%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.w-dial line.major {
+  stroke: var(--w-ink);
+  stroke-width: 2.5;
+}
+
+.w-dial text {
+  fill: var(--w-ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  opacity: 0.7;
+}
+
+.w-dial-hand {
+  rotate: 0deg;
+  animation: w-hand 2200ms var(--w-ease) 500ms forwards;
+}
+
+.w-dial-hand line {
+  stroke: var(--w-pop);
+  stroke-width: 5;
+}
+
+.w-dial-hand circle {
+  fill: var(--w-pop);
+}
+
+@keyframes w-hand {
+  to { rotate: var(--deg); }
+}
+
+.w-seal {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  animation: w-seal-in 1000ms var(--w-ease) 700ms forwards;
+}
+
+@keyframes w-seal-in {
+  from { opacity: 0; transform: scale(0.6) rotate(-30deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.w-seal-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: w-spin 24s linear infinite;
+}
+
+.w-seal-ring circle {
+  fill: var(--w-ink);
+}
+
+.w-seal-ring text {
+  fill: var(--w-bg);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.w-seal-center {
+  position: relative;
+  color: var(--w-bg);
+  font-size: clamp(1.6rem, 4vmin, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.w-blobs {
+  inset: 0;
+}
+
+.w-blobs span {
+  position: absolute;
+  border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%;
+  background: var(--w-pop);
+  opacity: 0.16;
+  animation: w-morph 18s ease-in-out infinite alternate;
+}
+
+.w-blobs span:nth-child(1) { width: 46vmax; height: 46vmax; right: -12vmax; top: -14vmax; }
+.w-blobs span:nth-child(2) { width: 30vmax; height: 30vmax; right: 18vmax; bottom: -16vmax; animation-duration: 22s; opacity: 0.1; }
+.w-blobs span:nth-child(3) { width: 18vmax; height: 18vmax; left: 42vw; top: 8vh; animation-duration: 15s; opacity: 0.12; }
+
+@keyframes w-morph {
+  0% { border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; transform: translate(0, 0) rotate(0deg); }
+  50% { border-radius: 63% 37% 41% 59% / 55% 62% 38% 45%; }
+  100% { border-radius: 38% 62% 47% 53% / 60% 35% 65% 40%; transform: translate(-3vmax, 2vmax) rotate(40deg); }
+}
+
+/* Keep lists clear of art on the right side. */
+.w-songs .w-body,
+.w-clock .w-body,
+.w-age .w-body {
+  width: min(100%, 56vw);
+}
+
+.w-clock .w-body {
+  width: min(100%, calc(100vw - 58vmin - 14vw));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-burst, .w-marquee-track, .w-rings span, .w-vinyl-disc, .w-seal-ring, .w-blobs span {
+    animation-duration: 0s;
+  }
+}
+
+/* Content always sits above the art layer. */
+.w-slide > :not(.w-art):not(.w-intro-covers) {
+  position: relative;
+  z-index: 1;
 }
