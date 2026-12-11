@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { APP_NAME } from "../../lib/constants";
 import { useNavHistory } from "./useNavHistory";
+import { WrappedTitlebarButton } from "../wrapped/WrappedEntry";
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -79,6 +80,7 @@ export function TitleBar({ showNav }: { showNav: boolean }) {
       {/* Spacer is draggable; window buttons stay no-drag via CSS. */}
       <div className="titlebar-controls" data-tauri-drag-region>
         <div className="titlebar-drag-spacer" data-tauri-drag-region />
+        {showNav && <WrappedTitlebarButton />}
         <button
           type="button"
           className="win-btn"
