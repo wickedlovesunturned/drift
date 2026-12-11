@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { WrappedBanner } from "../wrapped/WrappedEntry";
 import { PlayerBar } from "../player/PlayerBar";
 import { PlayingNext } from "../player/PlayingNext";
 import { LyricsPanel } from "../lyrics/LyricsPanel";
@@ -191,6 +192,7 @@ export function AppShell() {
       <ResizeHandle onDrag={onNavDrag} ariaLabel="Resize sidebar" />
 
       <main className="main">
+        <WrappedBanner />
         <Outlet />
       </main>
 

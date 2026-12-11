@@ -17,6 +17,8 @@ import { useMediaSession } from "./useMediaSession";
 
 export interface PlayerTrack extends Song {
   coverUrl?: string;
+  /** Added by autoplay after the queue ran out (for play history). */
+  autoplay?: boolean;
 }
 
 export interface PlaybackSource {
@@ -149,6 +151,7 @@ function toSessionTrack(track: PlayerTrack): PlayerTrack {
     year: track.year,
     genre: track.genre,
     size: track.size,
+    autoplay: track.autoplay,
   };
 }
 
@@ -602,6 +605,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         .slice(0, autoDjCount)
         .map(async (song) => ({
           ...song,
+          autoplay: true,
           coverUrl: await coverArtUrl(auth, song.coverArt, 300),
         })));
       if (additions.length) setQueue((previous) => [...previous, ...additions]);
