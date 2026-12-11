@@ -50,10 +50,6 @@ function WrappedPreviewShortcut() {
   const navigate = useNavigate();
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    // `VITE_WRAPPED_PREVIEW=1 npm run tauri dev` opens straight into it.
-    const auto = import.meta.env.VITE_WRAPPED_PREVIEW
-      ? window.setTimeout(() => navigate("/wrapped/preview"), 2500)
-      : 0;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") {
         e.preventDefault();
@@ -61,10 +57,7 @@ function WrappedPreviewShortcut() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.clearTimeout(auto);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
   return null;
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useSettings } from "../settings/SettingsContext";
 import { usePlayer } from "../player/PlayerContext";
 import { useSoundtrack } from "./useSoundtrack";
@@ -21,6 +21,7 @@ import {
   weekdayName,
   type WrappedStats,
 } from "./wrappedData";
+import { markWrappedSeen } from "./WrappedEntry";
 import "./wrapped.css";
 
 /** How long each slide stays up before moving on. Matches the progress bar fill. */
@@ -514,7 +515,13 @@ export function WrappedPage() {
     };
   }, [preview, year, auth]);
 
-  const close = useCallback(() => navigate(-1), [navigate]);
+  const location = useLocation();
+  const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
+  const close = useCallback(() => navigate(returnTo, { replace: true }), [navigate, returnTo]);
+
+  useEffect(() => {
+    if (!preview && stats && stats.minutes >= MIN_WRAPPED_MINUTES) markWrappedSeen(year);
+  }, [preview, stats, year]);
 
   const slides = useMemo(() => {
     if (!stats) return [];
