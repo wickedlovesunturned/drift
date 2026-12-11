@@ -60,27 +60,6 @@ export async function renderShareCard(stats: WrappedStats, auth: AuthConfig | nu
   ctx.fillStyle = ROSE;
   ctx.fillRect(0, 0, W, band);
 
-  // Sunburst behind the cover.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, band);
-  ctx.clip();
-  ctx.translate(W / 2, 420);
-  const rays = 36;
-  const glow = ctx.createRadialGradient(0, 0, 80, 0, 0, 900);
-  glow.addColorStop(0, "rgba(255, 255, 255, 0.28)");
-  glow.addColorStop(1, "rgba(255, 255, 255, 0)");
-  ctx.fillStyle = glow;
-  for (let i = 0; i < rays; i++) {
-    const a = (i / rays) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 1100, a, a + (Math.PI * 2) / rays / 2.6);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-
   font(ctx, 700, 40, -0.5);
   ctx.fillStyle = INK;
   ctx.fillText("drift Wrapped", P, 104);
@@ -99,47 +78,14 @@ export async function renderShareCard(stats: WrappedStats, auth: AuthConfig | nu
   if (cover) ctx.drawImage(cover, -size / 2, -size / 2, size, size);
   ctx.restore();
 
-  // "#1 artist" sticker on the cover's corner.
-  if (stats.topArtists[0]) {
-    ctx.save();
-    ctx.translate(W / 2 + size / 2 - 20, 170);
-    ctx.rotate((12 * Math.PI) / 180);
-    ctx.fillStyle = "#d4ff3a";
-    ctx.beginPath();
-    const points = 14;
-    for (let i = 0; i < points * 2; i++) {
-      const r = i % 2 ? 100 : 118;
-      const a = (i / (points * 2)) * Math.PI * 2;
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.textAlign = "center";
-    font(ctx, 800, 64, -3);
-    ctx.fillText("#1", 0, 6);
-    font(ctx, 700, 22, 1.5);
-    ctx.fillText("ARTIST", 0, 42);
-    ctx.textAlign = "left";
-    ctx.restore();
-  }
-
   font(ctx, 800, 250, -16);
   ctx.fillStyle = INK;
   ctx.fillText(String(stats.year), P - 14, band - 8);
 
-  // Ticker strip where the two halves meet.
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, band, W, 64);
-  font(ctx, 800, 30, 0.5);
-  ctx.fillStyle = CREAM;
-  const tick = `${stats.minutes.toLocaleString("en-US")} MINUTES  ·  ${stats.daysListened} DAYS  ·  ${(stats.topArtists[0]?.name ?? "").toUpperCase()}  ·  `;
-  for (let x = -40; x < W; x += ctx.measureText(tick).width) ctx.fillText(tick, x, band + 43);
-
   // Top artists / top songs.
   const colX = [P, W / 2 + 12];
   const colW = W / 2 - P - 24;
-  let y = band + 150;
+  let y = band + 92;
   font(ctx, 700, 28, 2.5);
   ctx.fillStyle = "rgba(17, 16, 21, 0.55)";
   ctx.fillText("TOP ARTISTS", colX[0], y);
@@ -157,7 +103,7 @@ export async function renderShareCard(stats: WrappedStats, auth: AuthConfig | nu
       ctx.fillStyle = INK;
       ctx.fillText(fit(ctx, item, colW - 52), colX[c] + 52, y);
     });
-    y += 60;
+    y += 64;
   }
 
   // Stat grid.
@@ -168,10 +114,10 @@ export async function renderShareCard(stats: WrappedStats, auth: AuthConfig | nu
     [age != null ? "LISTENING AGE" : "DAYS LISTENED", age != null ? String(age) : String(stats.daysListened)],
     ["FAVORITE DAY", weekdayName(indexOfMax(stats.weekdays))],
   ];
-  y += 30;
+  y += 50;
   cells.forEach(([label, value], i) => {
     const x = colX[i % 2];
-    const top = y + Math.floor(i / 2) * 150;
+    const top = y + Math.floor(i / 2) * 170;
     font(ctx, 700, 28, 2.5);
     ctx.fillStyle = "rgba(17, 16, 21, 0.55)";
     ctx.fillText(label, x, top);
@@ -191,7 +137,7 @@ export async function renderShareCard(stats: WrappedStats, auth: AuthConfig | nu
   font(ctx, 600, 28, 0);
   ctx.fillStyle = "rgba(17, 16, 21, 0.55)";
   ctx.textAlign = "right";
-  ctx.fillText(`Wrapped ${stats.year}`, W - P, footY + 2);
+  ctx.fillText("get drift on GitHub", W - P, footY + 2);
   ctx.textAlign = "left";
 
   return canvas.toDataURL("image/png");
