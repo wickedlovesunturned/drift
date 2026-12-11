@@ -21,6 +21,7 @@ import {
   weekdayName,
   type WrappedStats,
 } from "./wrappedData";
+import { Blobs, Dial, Marquee, Rings, Seal, Sunburst, Vinyl } from "./WrappedArt";
 import "./wrapped.css";
 
 /** How long each slide stays up before moving on. Matches the progress bar fill. */
@@ -97,6 +98,8 @@ function IntroSlide({ s }: SlideProps) {
     .slice(0, 6);
   return (
     <div className="w-slide w-intro">
+      <Sunburst tone="pop" size="150vmax" right="-55vmax" top="calc(50% - 75vmax)" />
+      <Marquee text={`Your ${s.year} in music`} angle={-3} bottom="7vh" tone="pop" />
       <div className="w-intro-covers" aria-hidden>
         {covers.map((c, i) => (
           <div key={c} className="w-intro-cover" style={{ "--i": i } as CSSProperties}>
@@ -118,7 +121,8 @@ function MinutesSlide({ s }: SlideProps) {
   const days = (s.minutes / 1440).toFixed(1);
   return (
     <div className="w-slide w-minutes">
-      <span className="w-ghost" aria-hidden>MINUTES</span>
+      <Sunburst size="140vmax" right="-60vmax" top="calc(50% - 70vmax)" />
+      <Marquee text={`${fmt(s.minutes)} minutes`} angle={4} bottom="9vh" />
       <div className="w-body">
         <In i={0}><p className="w-kicker">This year you listened for</p></In>
         <In i={1}><p className="w-mega"><Count value={s.minutes} /></p></In>
@@ -139,6 +143,7 @@ function DaysSlide({ s }: SlideProps) {
   const level = (m: number) => (m <= 0 ? 0 : Math.min(4, Math.ceil((m / max) * 4)));
   return (
     <div className="w-slide w-days">
+      <Rings size="80vmin" right="-14vmin" top="-20vmin" />
       <div className="w-body">
         <In i={0}><p className="w-kicker">You pressed play on</p></In>
         <In i={1}>
@@ -185,6 +190,8 @@ function TopArtistSlide({ s }: SlideProps) {
   if (!a) return null;
   return (
     <div className="w-slide w-top-artist">
+      <Sunburst size="130vmax" left="-50vmax" top="calc(50% - 65vmax)" />
+      <Marquee text={`#1 ${a.name}`} angle={-4} bottom="5vh" />
       <div className="w-split">
         <In i={1} className="w-split-art">
           <Cover id={a.coverArt} alt={a.name} className="w-cover-xl" />
@@ -214,6 +221,7 @@ function RunnersUpSlide({ s }: SlideProps) {
   if (!runners.length) return null;
   return (
     <div className="w-slide w-runners">
+      <Blobs />
       <div className="w-body">
         <In i={0}><p className="w-kicker">Close behind</p></In>
         <div className="w-podium">
@@ -241,6 +249,12 @@ function RunnersUpSlide({ s }: SlideProps) {
 function TopSongsSlide({ s }: SlideProps) {
   return (
     <div className="w-slide w-songs">
+      <Vinyl
+        size="78vmin"
+        right="-20vmin"
+        top="calc(50% - 39vmin)"
+        label={<Cover id={s.topSongs[0]?.coverArt} alt={s.topSongs[0]?.title ?? ""} />}
+      />
       <div className="w-body">
         <In i={0}><p className="w-kicker">Your top songs</p></In>
         <ol className="w-songlist">
@@ -280,6 +294,8 @@ function WeekdaySlide({ s }: SlideProps) {
   const lift = Math.round(((s.weekdays[top] - avg) / Math.max(1, avg)) * 100);
   return (
     <div className="w-slide w-weekday">
+      <Marquee text={weekdayName(top)} angle={-5} top="13vh" tone="pop" />
+      <Marquee text={weekdayName(top)} angle={3} bottom="4vh" reverse />
       <div className="w-body">
         <In i={0}><p className="w-kicker">Your favorite day to listen</p></In>
         <In i={1}><h2 className="w-name">{weekdayName(top)}</h2></In>
@@ -310,6 +326,7 @@ function ClockSlide({ s }: SlideProps) {
   const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
   return (
     <div className="w-slide w-clock">
+      <Dial hour={peak} size="58vmin" right="-6vmin" top="calc(50% - 29vmin)" />
       <div className="w-body">
         <In i={0}><p className="w-kicker">You're {/^[aeiou]/i.test(type.name) ? "an" : "a"}</p></In>
         <In i={1}><h2 className="w-name">{type.name}</h2></In>
@@ -339,7 +356,14 @@ function AgeSlide({ s }: SlideProps) {
   const decade = Math.floor((s.medianReleaseYear ?? s.year) / 10) * 10;
   return (
     <div className="w-slide w-age">
-      <span className="w-ghost" aria-hidden>AGE</span>
+      <Sunburst size="120vmax" right="-50vmax" top="calc(50% - 60vmax)" />
+      <Seal
+        text={`Listening age ${s.year}`}
+        center={`${decade}s`}
+        size="46vmin"
+        right="8vw"
+        top="calc(50% - 23vmin)"
+      />
       <div className="w-body">
         <In i={0}><p className="w-kicker">Your listening age is</p></In>
         <In i={1}><p className="w-mega"><Count value={age} /></p></In>
@@ -362,6 +386,8 @@ function MomentsSlide({ s }: SlideProps) {
   const month = indexOfMax(s.months);
   return (
     <div className="w-slide w-moments">
+      <Blobs />
+      <Marquee text="The big moments" angle={-4} bottom="5vh" reverse />
       <div className="w-body">
         <In i={0}><p className="w-kicker">The big moments</p></In>
         <div className="w-tiles">
@@ -431,6 +457,7 @@ function SummarySlide({ s, onReplay, onClose }: SlideProps & { onReplay: () => v
   const { state, share } = useShare(s);
   return (
     <div className="w-slide w-summary">
+      <Sunburst tone="pop" size="160vmax" left="calc(50% - 80vmax)" top="calc(50% - 80vmax)" />
       <div className="w-card">
         <In i={0} className="w-card-head">
           <Cover id={s.topArtists[0]?.coverArt} alt={s.topArtists[0]?.name ?? ""} className="w-cover-md" />
