@@ -1,4 +1,5 @@
 mod discord;
+mod history;
 mod session;
 mod settings;
 #[cfg(windows)]
@@ -102,6 +103,36 @@ fn thumbbar_update(
     thumbbar::update(&app, playing, favorite, has_track);
 }
 
+#[tauri::command]
+fn history_record(
+    state: tauri::State<'_, history::SharedHistory>,
+    play: history::PlayRecord,
+) -> Result<(), String> {
+    history::record(&state, &play)
+}
+
+#[tauri::command]
+fn history_year_summary(
+    state: tauri::State<'_, history::SharedHistory>,
+    year: i32,
+) -> Result<history::YearSummary, String> {
+    history::year_summary(&state, year)
+}
+
+#[tauri::command]
+fn history_wrapped(
+    state: tauri::State<'_, history::SharedHistory>,
+    year: i32,
+) -> Result<history::WrappedStats, String> {
+    history::wrapped(&state, year)
+}
+
+/// Saves the Wrapped share image to Pictures\drift and returns its path.
+#[tauri::command]
+fn wrapped_save_image(year: i32, png_base64: String) -> Result<String, String> {
+    history::save_share_image(year, &png_base64)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
@@ -114,6 +145,7 @@ pub fn run() {
 
     builder
         .manage(Mutex::new(DiscordState::new()) as SharedDiscord)
+        .manage(Mutex::new(None) as history::SharedHistory)
         .setup(|_app| {
             #[cfg(windows)]
             if let Err(e) = thumbbar::install(_app.handle()) {
@@ -130,7 +162,11 @@ pub fn run() {
             discord_clear_presence,
             discord_status,
             discord_test,
-            thumbbar_update
+            thumbbar_update,
+            history_record,
+            history_year_summary,
+            history_wrapped,
+            wrapped_save_image
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

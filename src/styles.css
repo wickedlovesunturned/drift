@@ -3560,3 +3560,125 @@ img.album-art.is-loaded {
 .s-row .switch.on .switch-thumb {
   transform: translateX(18px);
 }
+
+/* drift Wrapped entry points ------------------------------------------- */
+/* Uses the theme accent so it follows custom themes and light mode. */
+.wrapped-banner {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  margin: 0 0 1.5rem;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: linear-gradient(100deg, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0.06) 70%), var(--bg-elevated);
+  color: var(--text);
+  animation: wrapped-banner-in 600ms var(--ease-out) both;
+}
+
+@keyframes wrapped-banner-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+
+.wrapped-banner-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 1.1rem;
+  min-width: 0;
+  padding: 0.9rem 0.6rem 0.9rem 1.2rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wrapped-banner-year {
+  flex: none;
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  color: var(--accent-bright);
+}
+
+.wrapped-banner-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.wrapped-banner-text strong {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-strong);
+}
+
+.wrapped-banner-text span {
+  overflow: hidden;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.wrapped-banner-cta {
+  flex: none;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  transition: background var(--dur) var(--ease-out);
+}
+
+.wrapped-banner-main:hover .wrapped-banner-cta {
+  background: var(--accent-strong);
+}
+
+.wrapped-banner-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur-fast);
+}
+
+.wrapped-banner-close:hover {
+  color: var(--text-strong);
+}
+
+.wrapped-banner-close svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+/* Sits with the window buttons and shares their shape and hover. */
+.titlebar-wrapped {
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-bright);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.titlebar-wrapped:hover {
+  background: rgba(var(--fg-rgb), 0.1);
+  color: var(--text-strong);
+}
