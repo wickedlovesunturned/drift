@@ -26,16 +26,21 @@ export interface WrappedStats {
   autoplayMinutes: number;
 }
 
-/** The year whose Wrapped is out right now: December, plus January for last year. */
-export function availableWrappedYear(now = new Date()): number | null {
-  const month = now.getMonth();
-  if (month === 11) return now.getFullYear();
-  if (month === 0) return now.getFullYear() - 1;
-  return null;
-}
-
 /** First Wrapped drift has data for; earlier years would be incomplete. */
 export const FIRST_WRAPPED_YEAR = 2027;
+
+/**
+ * The year whose Wrapped is out right now, or null. A year's Wrapped runs from
+ * December 1 of that year through January 30 of the next (local time), and
+ * never for years before FIRST_WRAPPED_YEAR.
+ */
+export function availableWrappedYear(now = new Date()): number | null {
+  const month = now.getMonth();
+  let year: number | null = null;
+  if (month === 11) year = now.getFullYear();
+  else if (month === 0 && now.getDate() <= 30) year = now.getFullYear() - 1;
+  return year != null && year >= FIRST_WRAPPED_YEAR ? year : null;
+}
 
 /** Below this there is not enough listening for the slides to mean anything. */
 export const MIN_WRAPPED_MINUTES = 60;

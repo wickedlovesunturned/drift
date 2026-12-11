@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useSettings } from "../settings/SettingsContext";
 import { usePlayer } from "../player/PlayerContext";
 import { useSoundtrack } from "./useSoundtrack";
@@ -9,6 +9,7 @@ import { renderShareCard } from "./shareCard";
 import { coverArtUrl } from "../../lib/subsonic/client";
 import {
   FIRST_WRAPPED_YEAR,
+  availableWrappedYear,
   MIN_WRAPPED_MINUTES,
   formatDate,
   indexOfMax,
@@ -476,7 +477,15 @@ function SummarySlide({ s, onReplay, onClose }: SlideProps & { onReplay: () => v
   );
 }
 
+/** Only the Wrapped that's currently out can be opened; the preview is dev-only. */
 export function WrappedPage() {
+  const { year: yearParam } = useParams();
+  const allowed = yearParam === "preview" ? import.meta.env.DEV : Number(yearParam) === availableWrappedYear();
+  if (!allowed) return <Navigate to="/" replace />;
+  return <WrappedDeck />;
+}
+
+function WrappedDeck() {
   const { year: yearParam } = useParams();
   const navigate = useNavigate();
   const { auth } = useSettings();

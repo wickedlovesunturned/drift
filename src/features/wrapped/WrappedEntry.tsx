@@ -30,7 +30,7 @@ export function useWrappedAvailability(): WrappedAvailability | null {
       return;
     }
     const year = availableWrappedYear();
-    if (year == null || year < FIRST_WRAPPED_YEAR) return;
+    if (year == null) return;
     let live = true;
     invoke<{ minutes: number }>("history_year_summary", { year })
       .then(({ minutes }) => {
