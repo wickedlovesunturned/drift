@@ -119,6 +119,20 @@ fn history_year_summary(
     history::year_summary(&state, year)
 }
 
+#[tauri::command]
+fn history_wrapped(
+    state: tauri::State<'_, history::SharedHistory>,
+    year: i32,
+) -> Result<history::WrappedStats, String> {
+    history::wrapped(&state, year)
+}
+
+/// Saves the Wrapped share image to Pictures\drift and returns its path.
+#[tauri::command]
+fn wrapped_save_image(year: i32, png_base64: String) -> Result<String, String> {
+    history::save_share_image(year, &png_base64)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
@@ -150,7 +164,9 @@ pub fn run() {
             discord_test,
             thumbbar_update,
             history_record,
-            history_year_summary
+            history_year_summary,
+            history_wrapped,
+            wrapped_save_image
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

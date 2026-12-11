@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { FIRST_WRAPPED_YEAR, availableWrappedYear } from "../wrapped/wrappedData";
 import { PlayerBar } from "../player/PlayerBar";
 import { PlayingNext } from "../player/PlayingNext";
 import { LyricsPanel } from "../lyrics/LyricsPanel";
@@ -26,6 +27,8 @@ export function AppShell() {
   const { toggleFavorite } = useFavorites();
   const { auth } = useSettings();
   const navigate = useNavigate();
+  const availableYear = availableWrappedYear();
+  const wrappedYear = availableYear != null && availableYear >= FIRST_WRAPPED_YEAR ? availableYear : null;
   const location = useLocation();
   const [params] = useSearchParams();
   const [navWidth, setNavWidth] = usePersistedWidth("drift.navWidth", 260);
@@ -124,6 +127,11 @@ export function AppShell() {
           <NavLink className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} to="/" end>
             <span>Home</span>
           </NavLink>
+          {wrappedYear != null && (
+            <NavLink className="nav-link nav-wrapped" to={`/wrapped/${wrappedYear}`}>
+              <span>{wrappedYear} Wrapped</span>
+            </NavLink>
+          )}
 
           <button
             type="button"
