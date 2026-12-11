@@ -16,6 +16,7 @@ import { SearchPage } from "./features/library/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { useDiscordPresence } from "./features/discord/useDiscordPresence";
 import { useLastFmScrobble } from "./features/lastfm/useLastFmScrobble";
+import { usePlayHistory } from "./features/history/usePlayHistory";
 import { UpdateToast } from "./features/updates/UpdateToast";
 import { APP_NAME } from "./lib/constants";
 
@@ -47,6 +48,7 @@ export default function App() {
   const { loading, configured } = useSettings();
   useDiscordPresence();
   useLastFmScrobble();
+  usePlayHistory();
 
   return (
     <div className="app-root">
