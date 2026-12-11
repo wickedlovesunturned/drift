@@ -14,6 +14,7 @@ import { PlaylistsPage } from "./features/library/PlaylistsPage";
 import { PlaylistPage } from "./features/library/PlaylistPage";
 import { SearchPage } from "./features/library/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { WrappedPage } from "./features/wrapped/WrappedPage";
 import { useDiscordPresence } from "./features/discord/useDiscordPresence";
 import { useLastFmScrobble } from "./features/lastfm/useLastFmScrobble";
 import { usePlayHistory } from "./features/history/usePlayHistory";
@@ -32,7 +33,7 @@ function SessionRouteSync() {
 
     if (bootstrapping.current) {
       bootstrapping.current = false;
-      if (lastPath && lastPath !== current && !lastPath.startsWith("/settings")) {
+      if (lastPath && lastPath !== current && !lastPath.startsWith("/settings") && !lastPath.startsWith("/wrapped")) {
         navigate(lastPath, { replace: true });
         return;
       }
@@ -41,6 +42,30 @@ function SessionRouteSync() {
     setLastPath(current);
   }, [sessionReady, lastPath, location.pathname, location.search, navigate, setLastPath]);
 
+  return null;
+}
+
+/** Dev builds only: Ctrl+Shift+W opens the Wrapped preview with sample numbers. */
+function WrappedPreviewShortcut() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    // `VITE_WRAPPED_PREVIEW=1 npm run tauri dev` opens straight into it.
+    const auto = import.meta.env.VITE_WRAPPED_PREVIEW
+      ? window.setTimeout(() => navigate("/wrapped/preview"), 2500)
+      : 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        navigate("/wrapped/preview");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(auto);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [navigate]);
   return null;
 }
 
@@ -64,6 +89,7 @@ export default function App() {
       ) : (
         <>
           <SessionRouteSync />
+          <WrappedPreviewShortcut />
           <Routes>
             <Route element={<AppShell />}>
               <Route index element={<HomePage />} />
@@ -76,6 +102,7 @@ export default function App() {
               <Route path="search" element={<SearchPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
+            <Route path="wrapped/:year" element={<WrappedPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <UpdateToast />

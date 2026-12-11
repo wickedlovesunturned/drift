@@ -3560,3 +3560,9 @@ img.album-art.is-loaded {
 .s-row .switch.on .switch-thumb {
   transform: translateX(18px);
 }
+
+/* Sidebar link to the year's Wrapped (December and January only). */
+.nav-link.nav-wrapped span {
+  font-weight: 700;
+  color: var(--accent-bright, var(--accent));
+}
