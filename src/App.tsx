@@ -23,6 +23,9 @@ import { useConnectivity } from "./features/offline/useOffline";
 import { DownloadsPage } from "./features/offline/DownloadsPage";
 import { UpdateToast } from "./features/updates/UpdateToast";
 import { APP_NAME } from "./lib/constants";
+import { GenresPage } from "./features/genres/GenresPage";
+import { GenrePage } from "./features/genres/GenrePage";
+import { RadioPage } from "./features/radio/RadioPage";
 
 function SessionRouteSync() {
   const { sessionReady, lastPath, setLastPath } = usePlayer();
@@ -94,6 +97,9 @@ export default function App() {
               <Route path="library" element={<LibraryPage />} />
               <Route path="favorites" element={<FavoritesPage />} />
               <Route path="downloads" element={<DownloadsPage />} />
+              <Route path="genres" element={<GenresPage />} />
+              <Route path="genre/:name" element={<GenrePage />} />
+              <Route path="radio" element={<RadioPage />} />
               <Route path="album/:id" element={<AlbumPage />} />
               <Route path="artist/:id" element={<ArtistPage />} />
               <Route path="playlists" element={<PlaylistsPage />} />

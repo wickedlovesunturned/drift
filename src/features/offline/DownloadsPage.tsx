@@ -12,6 +12,7 @@ import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
 import { useSettings } from "../settings/SettingsContext";
 import { Cover } from "../library/Cover";
 import { useOffline } from "./useOffline";
+import { useSongMenu } from "../songmenu/SongMenu";
 
 interface AlbumGroup {
   key: string;
@@ -76,6 +77,7 @@ function useCovers(keys: (string | null | undefined)[]) {
 }
 
 export function DownloadsPage() {
+  const openSongMenu = useSongMenu();
   const { entries, active } = useOffline();
   const { auth } = useSettings();
   const { playTracks } = usePlayer();
@@ -192,7 +194,16 @@ export function DownloadsPage() {
               </div>
               <ul className="track-list">
                 {g.entries.map((e, i) => (
-                  <li key={e.id} className="track-row" onClick={() => playGroup(g, i)}>
+                  <li
+                    key={e.id}
+                    className="track-row"
+                    onClick={() => playGroup(g, i)}
+                    onContextMenu={(ev) =>
+                      openSongMenu(ev, [
+                        { ...(e.song as PlayerTrack), coverUrl: e.coverKey ? covers[e.coverKey] : undefined },
+                      ])
+                    }
+                  >
                     <span className="num">{e.song.track ?? i + 1}</span>
                     <span>
                       <div>{e.song.title}</div>

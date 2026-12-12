@@ -25,6 +25,8 @@ export interface AppSettings {
   lastFmScrobbleEnabled: boolean;
   /** Report plays to the music server (play counts, recently played). */
   serverScrobbleEnabled: boolean;
+  /** Fetch artist photos and bios from TheAudioDB / Wikipedia. */
+  artistInfoEnabled: boolean;
   listenBrainzToken: string;
   listenBrainzEnabled: boolean;
 }
@@ -52,6 +54,7 @@ const defaultSettings: AppSettings = {
   lastFmSessionKey: "",
   lastFmScrobbleEnabled: false,
   serverScrobbleEnabled: true,
+  artistInfoEnabled: true,
   listenBrainzToken: "",
   listenBrainzEnabled: false,
 };

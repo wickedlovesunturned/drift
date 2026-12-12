@@ -11,8 +11,10 @@ import {
 } from "../../lib/subsonic/client";
 import { Cover, AlbumCard } from "./Cover";
 import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
+import { useSongMenu } from "../songmenu/SongMenu";
 
 export function SearchPage() {
+  const openSongMenu = useSongMenu();
   const [params] = useSearchParams();
   const query = (params.get("q") ?? "").trim();
   const { auth } = useSettings();
@@ -112,7 +114,12 @@ export function SearchPage() {
           <h2>Songs</h2>
           <ul className="track-list">
             {songs.map((song, i) => (
-              <li key={song.id} className="track-row" onClick={() => void playSongAt(i)}>
+              <li
+                key={song.id}
+                className="track-row"
+                onClick={() => void playSongAt(i)}
+                onContextMenu={(e) => openSongMenu(e, [{ ...song, coverUrl: covers[`song:${song.id}`] }])}
+              >
                 <span className="num">{i + 1}</span>
                 <span className="search-song">
                   <Cover src={covers[`song:${song.id}`]} className="search-song-cover" alt="" />

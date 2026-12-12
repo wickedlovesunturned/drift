@@ -7,6 +7,8 @@ import { IconMore } from "./icons";
 import { useSettings } from "../settings/SettingsContext";
 import { downloadSongs, removeDownloads } from "../../lib/offline";
 import { useOffline } from "../offline/useOffline";
+import { useSongMenu } from "../songmenu/SongMenu";
+import { StarRating } from "../songmenu/StarRating";
 
 type MenuPos =
   | { mode: "up"; bottom: number; left: number; minWidth: number }
@@ -15,6 +17,7 @@ type MenuPos =
 export function NowPlayingMenu() {
   const navigate = useNavigate();
   const { current, cycleLyricsMode, removeCurrentFromQueue } = usePlayer();
+  const openSongMenu = useSongMenu();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { auth } = useSettings();
   const { entries, active } = useOffline();
@@ -117,10 +120,30 @@ export function NowPlayingMenu() {
           ref={menuRef}
           style={menuStyle}
         >
+          {!current.radioUrl && (
+            <div className="song-menu-head">
+              <span className="song-menu-title">Your rating</span>
+              <StarRating song={current} size={15} />
+            </div>
+          )}
           <button
             type="button"
             role="menuitem"
-            disabled={!auth || (active.has(current.id) && !active.get(current.id)?.failed)}
+            disabled={!auth || Boolean(current.radioUrl)}
+            onClick={() => {
+              setOpen(false);
+              const r = buttonRef.current?.getBoundingClientRect();
+              openSongMenu({ clientX: r?.left ?? 0, clientY: r?.bottom ?? 0 }, [current], {
+                startView: "playlists",
+              });
+            }}
+          >
+            Add to playlist
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!auth || Boolean(current.radioUrl) || (active.has(current.id) && !active.get(current.id)?.failed)}
             onClick={() => {
               setOpen(false);
               if (entries.has(current.id)) void removeDownloads([current.id]);

@@ -15,6 +15,7 @@ export interface Album {
   year?: number;
   songCount?: number;
   duration?: number;
+  genre?: string;
 }
 
 export interface Song {
@@ -38,6 +39,8 @@ export interface Song {
   contentType?: string;
   /** OpenSubsonic ReplayGain values (dB / linear peak). */
   replayGain?: ReplayGain;
+  /** The user's 1-5 star rating; absent or 0 when unrated. */
+  userRating?: number;
 }
 
 export interface ReplayGain {
@@ -56,6 +59,7 @@ export interface Playlist {
   duration?: number;
   coverArt?: string;
   comment?: string;
+  owner?: string;
 }
 
 export interface Artist {
@@ -442,6 +446,16 @@ export async function addSongsToPlaylist(
   });
 }
 
+/** Removes the songs at these positions (0-based) from a playlist. */
+export async function removeFromPlaylist(
+  auth: AuthConfig,
+  playlistId: string,
+  indexes: number[],
+): Promise<void> {
+  if (!indexes.length) return;
+  await request(auth, "updatePlaylist", { playlistId, songIndexToRemove: indexes });
+}
+
 export async function setPlaylistSongs(
   auth: AuthConfig,
   playlistId: string,
@@ -630,4 +644,80 @@ export function sumSongStats(songs: Song[]): {
     }),
     { count: 0, durationSec: 0, sizeBytes: 0 },
   );
+}
+
+// ------------------------------------------------------------------ ratings
+
+/** Sets a 1-5 star rating; 0 removes it. */
+export async function setRating(auth: AuthConfig, id: string, rating: number): Promise<void> {
+  await request(auth, "setRating", { id, rating: Math.max(0, Math.min(5, Math.round(rating))) });
+}
+
+// ------------------------------------------------------------------ genres
+
+export interface Genre {
+  value: string;
+  songCount?: number;
+  albumCount?: number;
+}
+
+export async function getGenres(auth: AuthConfig): Promise<Genre[]> {
+  const root = await request<{ genres?: { genre?: Genre[] } }>(auth, "getGenres");
+  return root.genres?.genre ?? [];
+}
+
+export async function getAlbumsByGenre(
+  auth: AuthConfig,
+  genre: string,
+  size = 60,
+  offset = 0,
+): Promise<Album[]> {
+  const root = await request<{ albumList2?: { album?: Album[] } }>(auth, "getAlbumList2", {
+    type: "byGenre",
+    genre,
+    size,
+    offset,
+  });
+  return root.albumList2?.album ?? [];
+}
+
+export async function getSongsByGenre(auth: AuthConfig, genre: string, count = 200): Promise<Song[]> {
+  const root = await request<{ songsByGenre?: { song?: Song[] } }>(auth, "getSongsByGenre", {
+    genre,
+    count,
+  });
+  return root.songsByGenre?.song ?? [];
+}
+
+// ------------------------------------------------------------------ internet radio
+
+export interface RadioStation {
+  id: string;
+  name: string;
+  streamUrl: string;
+  homePageUrl?: string;
+}
+
+export async function getRadioStations(auth: AuthConfig): Promise<RadioStation[]> {
+  const root = await request<{ internetRadioStations?: { internetRadioStation?: RadioStation[] } }>(
+    auth,
+    "getInternetRadioStations",
+  );
+  return root.internetRadioStations?.internetRadioStation ?? [];
+}
+
+/** Admin only on Navidrome. */
+export async function createRadioStation(
+  auth: AuthConfig,
+  station: { name: string; streamUrl: string; homepageUrl?: string },
+): Promise<void> {
+  await request(auth, "createInternetRadioStation", {
+    name: station.name,
+    streamUrl: station.streamUrl,
+    homepageUrl: station.homepageUrl,
+  });
+}
+
+export async function deleteRadioStation(auth: AuthConfig, id: string): Promise<void> {
+  await request(auth, "deleteInternetRadioStation", { id });
 }

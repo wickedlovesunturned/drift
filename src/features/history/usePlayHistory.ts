@@ -98,7 +98,7 @@ export function usePlayHistory() {
   }, [current?.id]);
 
   useEffect(() => {
-    if (!current || !playing) {
+    if (!current || current.radioUrl || !playing) {
       if (listenRef.current) listenRef.current.lastPos = positionMs;
       return;
     }

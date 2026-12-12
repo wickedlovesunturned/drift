@@ -19,12 +19,14 @@ import { AudioEngine, type EngineTrack } from "./audioEngine";
 
 export interface PlayerTrack extends Song {
   coverUrl?: string;
+  /** Set for internet radio: the station's stream, played as-is. */
+  radioUrl?: string;
   /** Added by autoplay after the queue ran out (for play history). */
   autoplay?: boolean;
 }
 
 export interface PlaybackSource {
-  kind: "playlist" | "album" | "search" | "queue";
+  kind: "playlist" | "album" | "search" | "queue" | "genre" | "radio";
   id?: string;
   name?: string;
 }
@@ -114,8 +116,10 @@ export function replayGainFactor(
   return Number.isFinite(factor) && factor > 0 ? factor : 1;
 }
 
-/** Local file when downloaded (or when the server is unreachable), else the stream. */
-async function resolveSource(auth: AuthConfig, id: string) {
+/** Radio stream, local file when downloaded, else the server stream. */
+async function resolveSource(auth: AuthConfig, track: PlayerTrack) {
+  if (track.radioUrl) return { url: track.radioUrl };
+  const id = track.id;
   if (isDownloaded(id)) {
     try {
       return await offlineAudioUrl(id);
@@ -228,6 +232,7 @@ function toSessionTrack(track: PlayerTrack): PlayerTrack {
     suffix: track.suffix,
     replayGain: track.replayGain,
     autoplay: track.autoplay,
+    radioUrl: track.radioUrl,
   };
 }
 
@@ -256,6 +261,8 @@ interface PlayerContextValue {
     opts?: { shuffle?: boolean; source?: PlaybackSource },
   ) => Promise<void>;
   playQueueIndex: (index: number) => void;
+  playNext: (tracks: PlayerTrack[]) => void;
+  addToQueue: (tracks: PlayerTrack[]) => void;
   removeFromQueue: (index: number) => void;
   removeCurrentFromQueue: () => void;
   toggle: () => void;
@@ -438,7 +445,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         id: track.id,
         gain: trackGain(track),
         durationHint: track.duration ?? 0,
-        resolve: () => resolveSource(auth, track.id),
+        resolve: () => resolveSource(auth, track),
       };
     },
     [auth, trackGain],
@@ -633,7 +640,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const engine = engineRef.current;
       const et = engineTrack(track);
       if (!engine || !et) return;
-      const seekTo = restoreSeekRef.current;
+      // A live stream can't resume mid-way; it starts from "now".
+      const seekTo = track.radioUrl ? null : restoreSeekRef.current;
       const shouldPlay = restoreSeekRef.current != null ? restorePlayRef.current : true;
       restoreSeekRef.current = null;
       restorePlayRef.current = false;
@@ -652,7 +660,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!engine || currentIndex < 0) return;
     const cur = queue[currentIndex];
     let nextTrack: PlayerTrack | null = null;
-    if (repeat !== "one") {
+    // Live radio never ends on its own, so there's nothing to line up.
+    if (repeat !== "one" && !cur?.radioUrl) {
       if (currentIndex < queue.length - 1) nextTrack = queue[currentIndex + 1];
       else if (repeat === "all" && !shuffle && queue.length > 1) nextTrack = queue[0];
     }
@@ -674,7 +683,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (repeatRef.current !== "off") return;
     if (queueRef.current.length - currentIndexRef.current - 1 > autoDjTrigger) return;
     const track = queueRef.current[currentIndexRef.current];
-    if (!track) return;
+    if (!track || track.radioUrl) return;
     autoDjLoadingRef.current = true;
     try {
       const recent = queueRef.current.slice(Math.max(0, currentIndexRef.current - 9), currentIndexRef.current + 1);
@@ -778,6 +787,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setCurrentIndex(index);
     },
     [],
+  );
+
+  /** Inserts tracks right after the current one (or starts playing them). */
+  const playNext = useCallback(
+    (tracks: PlayerTrack[]) => {
+      if (!tracks.length) return;
+      const q = queueRef.current;
+      const idx = currentIndexRef.current;
+      if (!q.length || idx < 0) {
+        void playTracks(tracks, 0);
+        return;
+      }
+      setQueue([...q.slice(0, idx + 1), ...tracks, ...q.slice(idx + 1)]);
+    },
+    [playTracks],
+  );
+
+  /** Appends tracks to the end of the queue (or starts playing them). */
+  const addToQueue = useCallback(
+    (tracks: PlayerTrack[]) => {
+      if (!tracks.length) return;
+      const q = queueRef.current;
+      if (!q.length || currentIndexRef.current < 0) {
+        void playTracks(tracks, 0);
+        return;
+      }
+      setQueue([...q, ...tracks]);
+    },
+    [playTracks],
   );
 
   const playQueueIndex = useCallback((index: number) => {
@@ -1037,6 +1075,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       lastPath,
       playTracks,
       playQueueIndex,
+      playNext,
+      addToQueue,
       removeFromQueue,
       removeCurrentFromQueue,
       toggle,
@@ -1088,6 +1128,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       lastPath,
       playTracks,
       playQueueIndex,
+      playNext,
+      addToQueue,
       removeFromQueue,
       removeCurrentFromQueue,
       toggle,

@@ -356,6 +356,20 @@ export function SettingsPage() {
             </Row>
           </Section>
 
+          <Section title="Artist info">
+            <Row
+              label="Artist photos and bios"
+              description="Fills in missing artist photos, banners and bios from TheAudioDB and Wikipedia. Only the artist's name is sent."
+              keywords="artist photo picture image bio biography wikipedia audiodb"
+            >
+              <Switch
+                checked={form.artistInfoEnabled}
+                onChange={(artistInfoEnabled) => setForm({ ...form, artistInfoEnabled })}
+                label="Artist photos and bios"
+              />
+            </Row>
+          </Section>
+
           <Section title="ListenBrainz">
             <Row
               label="Submit listens"

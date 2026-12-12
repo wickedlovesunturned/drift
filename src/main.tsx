@@ -4,6 +4,7 @@ import { HashRouter } from "react-router-dom";
 import App from "./App";
 import { SettingsProvider } from "./features/settings/SettingsContext";
 import { PlayerProvider } from "./features/player/PlayerContext";
+import { SongMenuProvider } from "./features/songmenu/SongMenu";
 import { FavoritesProvider } from "./features/library/FavoritesContext";
 import { UpdaterProvider } from "./features/updates/UpdaterContext";
 import { ThemeProvider } from "./features/theme/ThemeContext";
@@ -23,9 +24,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <SettingsProvider>
           <FavoritesProvider>
             <PlayerProvider>
-              <ThemeProvider>
-                <App />
-              </ThemeProvider>
+              <SongMenuProvider>
+                <ThemeProvider>
+                  <App />
+                </ThemeProvider>
+              </SongMenuProvider>
             </PlayerProvider>
           </FavoritesProvider>
         </SettingsProvider>
