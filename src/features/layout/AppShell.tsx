@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { WrappedBanner } from "../wrapped/WrappedEntry";
+import { OfflineBanner } from "../offline/OfflineBanner";
 import { PlayerBar } from "../player/PlayerBar";
 import { PlayingNext } from "../player/PlayingNext";
 import { LyricsPanel } from "../lyrics/LyricsPanel";
@@ -148,6 +149,12 @@ export function AppShell() {
               >
                 <span>Favorites</span>
               </NavLink>
+              <NavLink
+                className={({ isActive }) => `nav-link sub${isActive ? " active" : ""}`}
+                to="/downloads"
+              >
+                <span>Downloads</span>
+              </NavLink>
             </div>
           )}
 
@@ -192,6 +199,7 @@ export function AppShell() {
       <ResizeHandle onDrag={onNavDrag} ariaLabel="Resize sidebar" />
 
       <main className="main">
+        <OfflineBanner />
         <WrappedBanner />
         <Outlet />
       </main>

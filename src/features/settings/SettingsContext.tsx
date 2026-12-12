@@ -23,6 +23,10 @@ export interface AppSettings {
   lastFmPassword: string;
   lastFmSessionKey: string;
   lastFmScrobbleEnabled: boolean;
+  /** Report plays to the music server (play counts, recently played). */
+  serverScrobbleEnabled: boolean;
+  listenBrainzToken: string;
+  listenBrainzEnabled: boolean;
 }
 
 interface SettingsContextValue {
@@ -47,6 +51,9 @@ const defaultSettings: AppSettings = {
   lastFmPassword: "",
   lastFmSessionKey: "",
   lastFmScrobbleEnabled: false,
+  serverScrobbleEnabled: true,
+  listenBrainzToken: "",
+  listenBrainzEnabled: false,
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);

@@ -33,6 +33,20 @@ export interface Song {
   size?: number;
   /** ISO timestamp set by the server when the song is starred. */
   starred?: string;
+  /** File extension of the original file, e.g. "flac". */
+  suffix?: string;
+  contentType?: string;
+  /** OpenSubsonic ReplayGain values (dB / linear peak). */
+  replayGain?: ReplayGain;
+}
+
+export interface ReplayGain {
+  trackGain?: number;
+  albumGain?: number;
+  trackPeak?: number;
+  albumPeak?: number;
+  baseGain?: number;
+  fallbackGain?: number;
 }
 
 export interface Playlist {
@@ -557,6 +571,26 @@ export async function coverArtUrl(
   params.set("size", String(size));
   if (cacheBust != null && cacheBust !== "") params.set("_", String(cacheBust));
   return `${base(auth)}/rest/getCoverArt.view?${params.toString()}`;
+}
+
+/** The original file, untouched by transcoding. Used for offline downloads. */
+export async function downloadUrl(auth: AuthConfig, id: string): Promise<string> {
+  const params = await buildAuthParams(auth);
+  params.set("id", id);
+  return `${base(auth)}/rest/download.view?${params.toString()}`;
+}
+
+/**
+ * Tells the server about a play. `submission: false` is "now playing";
+ * `true` records the play (play count, last played) at `time` (ms since epoch).
+ */
+export async function scrobble(
+  auth: AuthConfig,
+  id: string,
+  submission: boolean,
+  time?: number,
+): Promise<void> {
+  await request(auth, "scrobble", { id, submission, time: submission ? time : undefined });
 }
 
 export async function streamUrl(auth: AuthConfig, id: string): Promise<string> {

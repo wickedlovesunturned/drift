@@ -10,6 +10,7 @@ import {
 } from "../../lib/subsonic/client";
 import { Cover } from "./Cover";
 import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
+import { DownloadButton, DownloadedMark } from "../offline/DownloadButton";
 
 export function AlbumPage() {
   const { id } = useParams();
@@ -92,6 +93,7 @@ export function AlbumPage() {
             >
               Shuffle
             </button>
+            <DownloadButton songs={album.song ?? []} label="album" />
           </div>
         </div>
       </div>
@@ -105,7 +107,10 @@ export function AlbumPage() {
           >
             <span className="num">{song.track ?? i + 1}</span>
             <span>
-              <div>{song.title}</div>
+              <div>
+                {song.title}
+                <DownloadedMark id={song.id} />
+              </div>
               <div className="muted" style={{ fontSize: "0.85rem" }}>
                 {song.artist}
               </div>

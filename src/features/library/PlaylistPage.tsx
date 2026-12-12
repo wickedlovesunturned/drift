@@ -26,6 +26,7 @@ import {
 } from "../../lib/subsonic/client";
 import { Cover } from "./Cover";
 import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
+import { DownloadButton, DownloadedMark } from "../offline/DownloadButton";
 import { notifyPlaylistsChanged } from "../../lib/events";
 
 type PlaylistDetail = Playlist & { entry?: Song[] };
@@ -371,6 +372,7 @@ export function PlaylistPage() {
             >
               Shuffle
             </button>
+            <DownloadButton songs={playlist.entry ?? []} label="playlist" />
             <div className="playlist-menu-wrap" ref={menuRef}>
               <button
                 className="kebab-btn"
@@ -562,7 +564,10 @@ export function PlaylistPage() {
                 ⋮⋮
               </span>
               <span>
-                <div>{song.title}</div>
+                <div>
+                  {song.title}
+                  <DownloadedMark id={song.id} />
+                </div>
                 <div className="muted" style={{ fontSize: "0.85rem" }}>
                   {song.artist}
                   {song.album ? ` · ${song.album}` : ""}
