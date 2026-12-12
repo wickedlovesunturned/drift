@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { useOffline } from "../offline/useOffline";
 import { formatBytesShort } from "../offline/DownloadsPage";
 import { useTheme } from "../theme/ThemeContext";
+import { Select } from "../ui/Select";
 
 interface DiscordStatus {
   connected: boolean;
@@ -222,16 +223,18 @@ export function SettingsPage() {
               <Switch checked={autoDjEnabled} onChange={setAutoDjEnabled} label="Autoplay" />
             </Row>
             <Row label="Autoplay picks from" description="Where related songs come from." keywords="auto dj similar genre random">
-              <select
+              <Select<AutoDjMode>
                 className="s-select"
                 value={autoDjMode}
                 disabled={!autoDjEnabled}
-                onChange={(e) => setAutoDjMode(e.target.value as AutoDjMode)}
-              >
-                <option value="similar">Similar songs</option>
-                <option value="genre">Same genre</option>
-                <option value="random">Anything</option>
-              </select>
+                onChange={setAutoDjMode}
+                ariaLabel="Autoplay picks from"
+                options={[
+                  { value: "similar", label: "Similar songs" },
+                  { value: "genre", label: "Same genre" },
+                  { value: "random", label: "Anything" },
+                ]}
+              />
             </Row>
             <Row
               label="Gapless playback"
@@ -249,18 +252,19 @@ export function SettingsPage() {
               description="Fade the next song in while the current one fades out."
               keywords="fade transition mix blend overlap"
             >
-              <select
+              <Select<number>
                 className="s-select"
                 value={playbackPrefs.crossfadeSec}
-                onChange={(e) => setPlaybackPrefs({ crossfadeSec: Number(e.target.value) })}
-              >
-                <option value={0}>Off</option>
-                {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
-                  <option key={n} value={n}>
-                    {n} second{n === 1 ? "" : "s"}
-                  </option>
-                ))}
-              </select>
+                onChange={(crossfadeSec) => setPlaybackPrefs({ crossfadeSec })}
+                ariaLabel="Crossfade"
+                options={[
+                  { value: 0, label: "Off" },
+                  ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => ({
+                    value: n,
+                    label: `${n} second${n === 1 ? "" : "s"}`,
+                  })),
+                ]}
+              />
             </Row>
             {playbackPrefs.crossfadeSec > 0 && (
               <Row
@@ -281,16 +285,18 @@ export function SettingsPage() {
               description="Uses ReplayGain tags so every song plays at a similar loudness. Auto uses album gain when you play an album in order."
               keywords="replaygain normalize normalise loudness gain"
             >
-              <select
+              <Select<ReplayGainMode>
                 className="s-select"
                 value={playbackPrefs.replayGain}
-                onChange={(e) => setPlaybackPrefs({ replayGain: e.target.value as ReplayGainMode })}
-              >
-                <option value="auto">Auto</option>
-                <option value="track">Track</option>
-                <option value="album">Album</option>
-                <option value="off">Off</option>
-              </select>
+                onChange={(replayGain) => setPlaybackPrefs({ replayGain })}
+                ariaLabel="Volume levelling"
+                options={[
+                  { value: "auto", label: "Auto" },
+                  { value: "track", label: "Track" },
+                  { value: "album", label: "Album" },
+                  { value: "off", label: "Off" },
+                ]}
+              />
             </Row>
             {playbackPrefs.replayGain !== "off" && (
               <>
@@ -299,17 +305,16 @@ export function SettingsPage() {
                   description="Extra gain added on top of ReplayGain. Raise it if levelled songs feel too quiet."
                   keywords="replaygain preamp gain boost"
                 >
-                  <select
+                  <Select<number>
                     className="s-select"
                     value={playbackPrefs.replayGainPreamp}
-                    onChange={(e) => setPlaybackPrefs({ replayGainPreamp: Number(e.target.value) })}
-                  >
-                    {[-6, -4, -2, 0, 2, 4, 6, 8, 10, 12].map((n) => (
-                      <option key={n} value={n}>
-                        {n > 0 ? `+${n}` : n} dB
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(replayGainPreamp) => setPlaybackPrefs({ replayGainPreamp })}
+                    ariaLabel="Pre-amp"
+                    options={[-6, -4, -2, 0, 2, 4, 6, 8, 10, 12].map((n) => ({
+                      value: n,
+                      label: `${n > 0 ? `+${n}` : n} dB`,
+                    }))}
+                  />
                 </Row>
                 <Row
                   label="Prevent clipping"

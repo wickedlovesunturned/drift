@@ -31,6 +31,7 @@ import { DownloadButton, DownloadedMark } from "../offline/DownloadButton";
 import { notifyPlaylistsChanged } from "../../lib/events";
 import { useSongMenu } from "../songmenu/SongMenu";
 import { StarRating } from "../songmenu/StarRating";
+import { useSongCovers } from "./useSongCovers";
 
 type PlaylistDetail = Playlist & { entry?: Song[] };
 
@@ -52,6 +53,7 @@ export function PlaylistPage() {
   const { auth } = useSettings();
   const { playTracks } = usePlayer();
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
+  const songCovers = useSongCovers(playlist?.entry);
   const [cover, setCover] = useState<string | undefined>();
   const [editName, setEditName] = useState("");
   const [editComment, setEditComment] = useState("");
@@ -587,6 +589,7 @@ export function PlaylistPage() {
               <span className="drag-handle" aria-hidden>
                 ⋮⋮
               </span>
+              <Cover src={songCovers[song.id]} className="search-song-cover" alt="" />
               <span>
                 <div>
                   {song.title}

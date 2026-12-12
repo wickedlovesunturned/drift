@@ -2,6 +2,7 @@ import { useSettings } from "../settings/SettingsContext";
 import { downloadSongs, removeDownloads } from "../../lib/offline";
 import type { Song } from "../../lib/subsonic/client";
 import { useOffline } from "./useOffline";
+import { confirmDialog } from "../dialog/ConfirmDialog";
 
 export function IconDownload({ size = 18 }: { size?: number }) {
   return (
@@ -56,9 +57,14 @@ export function DownloadButton({ songs, label }: { songs: Song[]; label: string 
   function onClick() {
     if (!auth) return;
     if (all) {
-      if (window.confirm(`Remove ${songs.length} downloaded song${songs.length === 1 ? "" : "s"} from this device?`)) {
-        void removeDownloads(songs.map((s) => s.id));
-      }
+      void confirmDialog({
+        title: "Remove download?",
+        message: `Remove ${songs.length} downloaded song${songs.length === 1 ? "" : "s"} from this device? You can download ${songs.length === 1 ? "it" : "them"} again anytime.`,
+        confirmLabel: "Remove",
+        danger: true,
+      }).then((ok) => {
+        if (ok) void removeDownloads(songs.map((s) => s.id));
+      });
       return;
     }
     downloadSongs(
