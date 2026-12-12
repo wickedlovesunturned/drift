@@ -110,7 +110,7 @@ export function useScrobbling() {
   }, [auth, lbToken]);
 
   useEffect(() => {
-    if (!current || (!serverOn && !lbToken)) {
+    if (!current || current.radioUrl || (!serverOn && !lbToken)) {
       stateRef.current = null;
       return;
     }
