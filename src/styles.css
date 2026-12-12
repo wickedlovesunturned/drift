@@ -1451,7 +1451,6 @@ img.album-art.is-loaded {
 
 .btn.danger:hover:not(:disabled) {
   filter: brightness(1.08);
-  box-shadow: 0 8px 20px rgba(143, 31, 26, 0.4);
 }
 
 .panel.shortcuts {
@@ -1825,7 +1824,7 @@ kbd {
 .auto-dj-popover .setting-toggle-label { font-size: 0.84rem; }
 .auto-dj-popover .setting-toggle-desc { font-size: 0.72rem; }
 .auto-dj-popover label { display: block; margin-top: 0.8rem; color: var(--text); }
-.auto-dj-popover select { float: right; background: var(--bg-elevated); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.25rem; }
+.auto-dj-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.8rem; color: var(--text); }
 .auto-dj-popover input[type="range"] { width: 100%; margin-top: 0.35rem; accent-color: var(--accent); }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 0.8rem; padding: 2px; background: rgba(var(--fg-rgb), 0.06); border-radius: 7px; }
 .segmented button { border: 0; border-radius: 5px; padding: 0.35rem; background: transparent; color: var(--muted); cursor: pointer; }
@@ -2611,10 +2610,6 @@ kbd {
 
 .icon-btn:active:not(:disabled) {
   transform: scale(0.92);
-}
-
-.btn:hover:not(:disabled) {
-  box-shadow: 0 8px 20px rgba(var(--accent-strong-rgb), 0.45);
 }
 
 .nav-link:hover {
@@ -4251,13 +4246,10 @@ img.album-art.is-loaded {
   font: inherit;
 }
 
-.genre-toolbar select {
-  border-radius: 8px;
-  border: 0;
+.genre-sort {
+  width: 160px;
+  height: 38px;
   background: var(--inset);
-  color: var(--text);
-  padding: 0.5rem 0.7rem;
-  font: inherit;
 }
 
 .genre-grid {
@@ -4278,24 +4270,21 @@ img.album-art.is-loaded {
   color: #fff;
   text-decoration: none;
   overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 100% 0%, hsl(calc(var(--genre-hue) + 40) 70% 55% / 0.55), transparent 60%),
-    linear-gradient(135deg, hsl(var(--genre-hue) 62% 42%), hsl(calc(var(--genre-hue) + 25) 55% 22%));
+  background: hsl(var(--genre-hue) 42% 30%);
   transition:
     transform 160ms var(--ease-out),
-    filter 160ms ease;
+    background 160ms ease;
 }
 
 .genre-tile:hover {
   transform: translateY(-2px);
-  filter: brightness(1.08);
+  background: hsl(var(--genre-hue) 42% 35%);
 }
 
 .genre-name {
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.2;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 .genre-count {
@@ -4307,9 +4296,7 @@ img.album-art.is-loaded {
   margin: 0 0 1.5rem;
   padding: 2.25rem 1.75rem 1.5rem;
   border-radius: var(--radius-art, 12px);
-  background:
-    radial-gradient(90% 120% at 100% 0%, hsl(calc(var(--genre-hue) + 40) 70% 55% / 0.45), transparent 60%),
-    linear-gradient(135deg, hsl(var(--genre-hue) 55% 34%), hsl(calc(var(--genre-hue) + 25) 45% 14%));
+  background: hsl(var(--genre-hue) 42% 24%);
 }
 
 .genre-hero .artist-eyebrow {
@@ -4514,4 +4501,113 @@ img.album-art.is-loaded {
 
 .link-btn:hover {
   text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- custom select */
+
+.ui-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  height: 34px;
+  padding: 0 0.7rem 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: rgba(var(--fg-rgb), 0.07);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.ui-select:hover:not(:disabled) {
+  background: rgba(var(--fg-rgb), 0.1);
+}
+
+.ui-select:focus-visible,
+.ui-select.open {
+  border-color: rgba(var(--fg-rgb), 0.35);
+}
+
+.ui-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 140ms var(--ease-out);
+}
+
+.ui-select.open .ui-select-chevron {
+  transform: rotate(180deg);
+}
+
+.auto-dj-select {
+  width: 72px;
+  height: 30px;
+}
+
+.ui-select-list {
+  position: fixed;
+  z-index: 3100;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 0.3rem;
+  border-radius: 10px;
+  background: #1c1c1e;
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: menu-in 120ms var(--ease-out);
+  transform-origin: top center;
+}
+
+.ui-select-list.up {
+  transform-origin: bottom center;
+}
+
+.ui-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 32px;
+  padding: 0 0.65rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ui-select-option.active {
+  background: rgba(var(--fg-rgb), 0.08);
+}
+
+.ui-select-option.selected {
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+
+/* Confirm prompts sit above every popover and menu. */
+.modal-backdrop.confirm-host {
+  z-index: 3500;
 }

@@ -13,6 +13,7 @@ import { useSettings } from "../settings/SettingsContext";
 import { Cover } from "../library/Cover";
 import { useOffline } from "./useOffline";
 import { useSongMenu } from "../songmenu/SongMenu";
+import { confirmDialog } from "../dialog/ConfirmDialog";
 
 interface AlbumGroup {
   key: string;
@@ -125,9 +126,14 @@ export function DownloadsPage() {
             className="pill-btn"
             type="button"
             onClick={() => {
-              if (window.confirm(`Remove all ${list.length} downloaded songs from this device?`)) {
-                void removeDownloads(list.map((e) => e.id));
-              }
+              void confirmDialog({
+                title: "Remove all downloads?",
+                message: `Remove all ${list.length} downloaded songs from this device? You can download them again anytime.`,
+                confirmLabel: "Remove all",
+                danger: true,
+              }).then((ok) => {
+        if (ok) void removeDownloads(list.map((e) => e.id));
+      });
             }}
           >
             Remove all
