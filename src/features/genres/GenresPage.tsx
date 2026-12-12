@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSettings } from "../settings/SettingsContext";
 import { getGenres, type Genre } from "../../lib/subsonic/client";
+import { Select } from "../ui/Select";
 
 /** Stable hue per genre name so tiles keep their colour between visits. */
 export function genreHue(name: string): number {
@@ -55,10 +56,16 @@ export function GenresPage() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="albums">Most albums</option>
-            <option value="name">A–Z</option>
-          </select>
+          <Select<SortKey>
+            className="genre-sort"
+            value={sort}
+            onChange={setSort}
+            ariaLabel="Sort genres"
+            options={[
+              { value: "albums", label: "Most albums" },
+              { value: "name", label: "A–Z" },
+            ]}
+          />
         </div>
       )}
       {genres?.length === 0 && (

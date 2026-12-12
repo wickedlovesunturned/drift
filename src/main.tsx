@@ -10,6 +10,7 @@ import { UpdaterProvider } from "./features/updates/UpdaterContext";
 import { ThemeProvider } from "./features/theme/ThemeContext";
 import { applyTheme, loadTheme } from "./features/theme/theme";
 import "./styles.css";
+import { ConfirmDialogHost } from "./features/dialog/ConfirmDialog";
 
 // Paint the saved theme before React renders so there is no flash of the default colors.
 applyTheme(loadTheme());
@@ -27,6 +28,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <SongMenuProvider>
                 <ThemeProvider>
                   <App />
+                  <ConfirmDialogHost />
                 </ThemeProvider>
               </SongMenuProvider>
             </PlayerProvider>
