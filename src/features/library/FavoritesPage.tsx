@@ -4,8 +4,10 @@ import { coverArtUrl, formatDuration, sumSongStats } from "../../lib/subsonic/cl
 import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
 import { useFavorites } from "./FavoritesContext";
 import { IconStarFilled } from "../player/icons";
+import { useSongMenu } from "../songmenu/SongMenu";
 
 export function FavoritesPage() {
+  const openSongMenu = useSongMenu();
   const { auth } = useSettings();
   const { playTracks } = usePlayer();
   const { songs, loading, error, toggleFavorite } = useFavorites();
@@ -53,7 +55,12 @@ export function FavoritesPage() {
 
       <ul className="track-list with-star">
         {songs.map((song, i) => (
-          <li key={song.id} className="track-row" onClick={() => void playFrom(i)}>
+          <li
+            key={song.id}
+            className="track-row"
+            onClick={() => void playFrom(i)}
+            onContextMenu={(e) => openSongMenu(e, [song])}
+          >
             <span className="num">{i + 1}</span>
             <span>
               <div>{song.title}</div>

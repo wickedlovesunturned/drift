@@ -5,7 +5,11 @@ import { APP_NAME, SERVER_URL_EXAMPLE } from "../../lib/constants";
 import { getLastFmSession } from "../../lib/lastfm";
 import { UpdateCard } from "../updates/UpdateCard";
 import { Row, Section, SettingsSearchProvider, Switch } from "./SettingsList";
-import { usePlayer, type AutoDjMode } from "../player/PlayerContext";
+import { usePlayer, type AutoDjMode, type ReplayGainMode } from "../player/PlayerContext";
+import { validateToken } from "../../lib/listenbrainz";
+import { useNavigate } from "react-router-dom";
+import { useOffline } from "../offline/useOffline";
+import { formatBytesShort } from "../offline/DownloadsPage";
 import { useTheme } from "../theme/ThemeContext";
 
 interface DiscordStatus {
@@ -17,7 +21,11 @@ interface DiscordStatus {
 export function SettingsPage() {
   const { theme, openEditor } = useTheme();
   const { settings, save } = useSettings();
-  const { autoDjEnabled, autoDjMode, setAutoDjEnabled, setAutoDjMode } = usePlayer();
+  const { autoDjEnabled, autoDjMode, setAutoDjEnabled, setAutoDjMode, playbackPrefs, setPlaybackPrefs } = usePlayer();
+  const navigate = useNavigate();
+  const { entries: downloads } = useOffline();
+  const downloadBytes = [...downloads.values()].reduce((n, e) => n + e.size, 0);
+  const [connectingLb, setConnectingLb] = useState(false);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [form, setForm] = useState<AppSettings>({ ...settings, lastFmPassword: "" });
@@ -112,6 +120,27 @@ export function SettingsPage() {
     }
   }
 
+  async function onConnectListenBrainz() {
+    setConnectingLb(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const user = await validateToken(form.listenBrainzToken);
+      const saved = await save({
+        ...form,
+        serverUrl: form.serverUrl.trim(),
+        listenBrainzToken: form.listenBrainzToken.trim(),
+        listenBrainzEnabled: true,
+      });
+      setForm({ ...saved, lastFmPassword: "" });
+      setMessage(user ? `ListenBrainz connected as ${user}.` : "ListenBrainz connected.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setConnectingLb(false);
+    }
+  }
+
   const lastFmConnected = Boolean(form.lastFmSessionKey.trim());
 
   // The password field is write-only, so it never counts as an unsaved change on its own.
@@ -203,6 +232,187 @@ export function SettingsPage() {
                 <option value="genre">Same genre</option>
                 <option value="random">Anything</option>
               </select>
+            </Row>
+            <Row
+              label="Gapless playback"
+              description="Start the next song the instant the current one ends, with no silence in between."
+              keywords="gap seamless album transition"
+            >
+              <Switch
+                checked={playbackPrefs.gapless}
+                onChange={(gapless) => setPlaybackPrefs({ gapless })}
+                label="Gapless playback"
+              />
+            </Row>
+            <Row
+              label="Crossfade"
+              description="Fade the next song in while the current one fades out."
+              keywords="fade transition mix blend overlap"
+            >
+              <select
+                className="s-select"
+                value={playbackPrefs.crossfadeSec}
+                onChange={(e) => setPlaybackPrefs({ crossfadeSec: Number(e.target.value) })}
+              >
+                <option value={0}>Off</option>
+                {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+                  <option key={n} value={n}>
+                    {n} second{n === 1 ? "" : "s"}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            {playbackPrefs.crossfadeSec > 0 && (
+              <Row
+                label="Keep albums gapless"
+                description="Don't crossfade between songs from the same album, so live albums and mixes flow as recorded."
+                keywords="crossfade album gapless"
+              >
+                <Switch
+                  checked={playbackPrefs.crossfadeSkipAlbum}
+                  onChange={(crossfadeSkipAlbum) => setPlaybackPrefs({ crossfadeSkipAlbum })}
+                  label="Keep albums gapless"
+                />
+              </Row>
+            )}
+            <Row
+              label="Volume levelling"
+              searchText="Volume levelling ReplayGain"
+              description="Uses ReplayGain tags so every song plays at a similar loudness. Auto uses album gain when you play an album in order."
+              keywords="replaygain normalize normalise loudness gain"
+            >
+              <select
+                className="s-select"
+                value={playbackPrefs.replayGain}
+                onChange={(e) => setPlaybackPrefs({ replayGain: e.target.value as ReplayGainMode })}
+              >
+                <option value="auto">Auto</option>
+                <option value="track">Track</option>
+                <option value="album">Album</option>
+                <option value="off">Off</option>
+              </select>
+            </Row>
+            {playbackPrefs.replayGain !== "off" && (
+              <>
+                <Row
+                  label="Pre-amp"
+                  description="Extra gain added on top of ReplayGain. Raise it if levelled songs feel too quiet."
+                  keywords="replaygain preamp gain boost"
+                >
+                  <select
+                    className="s-select"
+                    value={playbackPrefs.replayGainPreamp}
+                    onChange={(e) => setPlaybackPrefs({ replayGainPreamp: Number(e.target.value) })}
+                  >
+                    {[-6, -4, -2, 0, 2, 4, 6, 8, 10, 12].map((n) => (
+                      <option key={n} value={n}>
+                        {n > 0 ? `+${n}` : n} dB
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+                <Row
+                  label="Prevent clipping"
+                  description="Lower the gain of songs whose peaks would distort."
+                  keywords="replaygain peak clip distortion"
+                >
+                  <Switch
+                    checked={playbackPrefs.replayGainClipGuard}
+                    onChange={(replayGainClipGuard) => setPlaybackPrefs({ replayGainClipGuard })}
+                    label="Prevent clipping"
+                  />
+                </Row>
+              </>
+            )}
+          </Section>
+
+          <Section title="Downloads">
+            <Row
+              label="Downloaded music"
+              description={
+                downloads.size
+                  ? `${downloads.size} song${downloads.size === 1 ? "" : "s"} using ${formatBytesShort(downloadBytes)}. Downloaded songs play from this device, even offline.`
+                  : "Use the download button on an album or playlist to keep it on this device."
+              }
+              keywords="offline download storage space disk"
+            >
+              <button type="button" className="pill-btn" onClick={() => navigate("/downloads")}>
+                Manage
+              </button>
+            </Row>
+          </Section>
+
+          <Section title="Listening history">
+            <Row
+              label="Report plays to server"
+              description="Updates play counts and Recently played on your Navidrome server. Plays made offline are sent when you reconnect."
+              keywords="scrobble navidrome play count recently played"
+            >
+              <Switch
+                checked={form.serverScrobbleEnabled}
+                onChange={(serverScrobbleEnabled) => setForm({ ...form, serverScrobbleEnabled })}
+                label="Report plays to server"
+              />
+            </Row>
+          </Section>
+
+          <Section title="Artist info">
+            <Row
+              label="Artist photos and bios"
+              description="Fills in missing artist photos, banners and bios from TheAudioDB and Wikipedia. Only the artist's name is sent."
+              keywords="artist photo picture image bio biography wikipedia audiodb"
+            >
+              <Switch
+                checked={form.artistInfoEnabled}
+                onChange={(artistInfoEnabled) => setForm({ ...form, artistInfoEnabled })}
+                label="Artist photos and bios"
+              />
+            </Row>
+          </Section>
+
+          <Section title="ListenBrainz">
+            <Row
+              label="Submit listens"
+              description={
+                form.listenBrainzEnabled && form.listenBrainzToken.trim() ? (
+                  <span className="s-ok">Connected. Listens are submitted once you've listened long enough.</span>
+                ) : (
+                  "Add your user token below to send listens to ListenBrainz."
+                )
+              }
+              keywords="listenbrainz scrobble musicbrainz"
+            >
+              <Switch
+                checked={form.listenBrainzEnabled}
+                onChange={(listenBrainzEnabled) => setForm({ ...form, listenBrainzEnabled })}
+                label="Submit listens"
+                disabled={!form.listenBrainzToken.trim()}
+              />
+            </Row>
+            <Row
+              label="User token"
+              description={
+                <>
+                  Copy it from{" "}
+                  <a href="https://listenbrainz.org/settings/" target="_blank" rel="noreferrer">
+                    listenbrainz.org/settings
+                  </a>
+                  .
+                </>
+              }
+              keywords="listenbrainz token"
+            >
+              {field("listenBrainzToken", "password", "User token")}
+            </Row>
+            <Row label="Check and connect" keywords="listenbrainz login validate">
+              <button
+                className="pill-btn"
+                type="button"
+                disabled={connectingLb || !form.listenBrainzToken.trim()}
+                onClick={() => void onConnectListenBrainz()}
+              >
+                {connectingLb ? "Checking…" : "Connect"}
+              </button>
             </Row>
           </Section>
 

@@ -56,7 +56,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
   const toggleFavorite = useCallback(
     async (song: Song) => {
-      if (!auth || !song.id) return;
+      if (!auth || !song.id || song.id.startsWith("radio:")) return;
       const wasFavorite = ids.has(song.id);
 
       // Flip locally first so the star reacts instantly, then reconcile on failure.

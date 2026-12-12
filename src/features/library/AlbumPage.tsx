@@ -10,8 +10,12 @@ import {
 } from "../../lib/subsonic/client";
 import { Cover } from "./Cover";
 import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
+import { DownloadButton, DownloadedMark } from "../offline/DownloadButton";
+import { useSongMenu } from "../songmenu/SongMenu";
+import { StarRating } from "../songmenu/StarRating";
 
 export function AlbumPage() {
+  const openSongMenu = useSongMenu();
   const { id } = useParams();
   const { auth } = useSettings();
   const { playTracks } = usePlayer();
@@ -92,6 +96,7 @@ export function AlbumPage() {
             >
               Shuffle
             </button>
+            <DownloadButton songs={album.song ?? []} label="album" />
           </div>
         </div>
       </div>
@@ -102,15 +107,26 @@ export function AlbumPage() {
             className="track-row"
             onDoubleClick={() => void playFrom(i)}
             onClick={() => void playFrom(i)}
+            onContextMenu={(e) =>
+              openSongMenu(e, [{ ...song, album: song.album ?? album.name, coverUrl: cover }], {
+                hideAlbumLink: true,
+              })
+            }
           >
             <span className="num">{song.track ?? i + 1}</span>
             <span>
-              <div>{song.title}</div>
+              <div>
+                {song.title}
+                <DownloadedMark id={song.id} />
+              </div>
               <div className="muted" style={{ fontSize: "0.85rem" }}>
                 {song.artist}
               </div>
             </span>
-            <span className="dur">{formatDuration(song.duration)}</span>
+            <span className="track-end">
+              <StarRating song={song} size={13} className="track-rating" />
+              <span className="dur">{formatDuration(song.duration)}</span>
+            </span>
           </li>
         ))}
       </ul>

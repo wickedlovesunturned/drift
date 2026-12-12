@@ -1,5 +1,6 @@
 mod discord;
 mod history;
+mod offline;
 mod session;
 mod settings;
 #[cfg(windows)]
@@ -133,6 +134,67 @@ fn wrapped_save_image(year: i32, png_base64: String) -> Result<String, String> {
     history::save_share_image(year, &png_base64)
 }
 
+#[tauri::command]
+fn offline_list(
+    state: tauri::State<'_, offline::SharedOffline>,
+) -> Result<Vec<offline::OfflineEntry>, String> {
+    offline::list(&state)
+}
+
+#[tauri::command]
+fn offline_begin(id: String) -> Result<(), String> {
+    offline::begin(&id)
+}
+
+/// Raw body: the next bytes of the file. Header `x-drift-id` names the song.
+#[tauri::command]
+fn offline_chunk(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    offline::chunk(&request)
+}
+
+#[tauri::command]
+fn offline_abort(id: String) -> Result<(), String> {
+    offline::abort(&id)
+}
+
+#[tauri::command]
+fn offline_finish(
+    state: tauri::State<'_, offline::SharedOffline>,
+    id: String,
+    song: serde_json::Value,
+    ext: String,
+    cover_key: Option<String>,
+) -> Result<offline::OfflineEntry, String> {
+    offline::finish(&state, &id, song, &ext, cover_key)
+}
+
+/// Raw body: image bytes. Header `x-drift-id` is the cover art key.
+#[tauri::command]
+fn offline_save_cover(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    offline::save_cover(&request)
+}
+
+#[tauri::command]
+fn offline_remove(
+    state: tauri::State<'_, offline::SharedOffline>,
+    ids: Vec<String>,
+) -> Result<(), String> {
+    offline::remove(&state, &ids)
+}
+
+#[tauri::command]
+fn offline_read(
+    state: tauri::State<'_, offline::SharedOffline>,
+    id: String,
+) -> Result<tauri::ipc::Response, String> {
+    offline::read(&state, &id)
+}
+
+#[tauri::command]
+fn offline_cover(key: String) -> Result<tauri::ipc::Response, String> {
+    offline::cover(&key)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
@@ -146,6 +208,7 @@ pub fn run() {
     builder
         .manage(Mutex::new(DiscordState::new()) as SharedDiscord)
         .manage(Mutex::new(None) as history::SharedHistory)
+        .manage(Mutex::new(None) as offline::SharedOffline)
         .setup(|_app| {
             #[cfg(windows)]
             if let Err(e) = thumbbar::install(_app.handle()) {
@@ -166,7 +229,16 @@ pub fn run() {
             history_record,
             history_year_summary,
             history_wrapped,
-            wrapped_save_image
+            wrapped_save_image,
+            offline_list,
+            offline_begin,
+            offline_chunk,
+            offline_abort,
+            offline_finish,
+            offline_save_cover,
+            offline_remove,
+            offline_read,
+            offline_cover
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

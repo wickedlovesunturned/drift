@@ -20,6 +20,7 @@ import {
   IconStar,
   IconStarFilled,
 } from "./icons";
+import { useSongMenu } from "../songmenu/SongMenu";
 
 export function PlayerBar() {
   const {
@@ -42,8 +43,10 @@ export function PlayerBar() {
     cycleRepeat,
     toggleQueuePanel,
     cycleLyricsMode,
+    removeCurrentFromQueue,
   } = usePlayer();
   const { isFavorite, toggleFavorite } = useFavorites();
+  const openSongMenu = useSongMenu();
 
   const favorite = isFavorite(current?.id);
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
@@ -102,7 +105,10 @@ export function PlayerBar() {
       </div>
 
       <div className="now-module">
-        <div className="now-module-body">
+        <div
+          className="now-module-body"
+          onContextMenu={(e) => current && openSongMenu(e, [current], { remove: { label: "Remove from queue", run: removeCurrentFromQueue } })}
+        >
           {current?.coverUrl ? (
             <Cover src={current.coverUrl} className="now-cover" alt="" />
           ) : (
@@ -119,7 +125,7 @@ export function PlayerBar() {
             type="button"
             className={`icon-btn tiny star${favorite ? " active" : ""}`}
             onClick={() => current && void toggleFavorite(current)}
-            disabled={!current}
+            disabled={!current || Boolean(current.radioUrl)}
             aria-pressed={favorite}
             aria-label={favorite ? "Remove from Favorites" : "Add to Favorites"}
             title={favorite ? "Remove from Favorites (F)" : "Add to Favorites (F)"}
@@ -134,7 +140,7 @@ export function PlayerBar() {
             min={0}
             max={Math.max(durationMs, 1)}
             value={Math.min(positionMs, durationMs || 0)}
-            disabled={!current}
+            disabled={!current || Boolean(current.radioUrl)}
             style={{ ["--progress" as string]: `${progress * 100}%` }}
             onChange={(e) => seek(Number(e.target.value))}
             aria-label="Seek"

@@ -30,7 +30,7 @@ export function useLastFmScrobble() {
       return;
     }
 
-    if (!current) {
+    if (!current || current.radioUrl) {
       stateRef.current = null;
       return;
     }
