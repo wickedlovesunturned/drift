@@ -5,6 +5,8 @@ import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
 import { useFavorites } from "./FavoritesContext";
 import { IconStarFilled } from "../player/icons";
 import { useSongMenu } from "../songmenu/SongMenu";
+import { useSongCovers } from "./useSongCovers";
+import { Cover } from "./Cover";
 
 export function FavoritesPage() {
   const openSongMenu = useSongMenu();
@@ -13,11 +15,12 @@ export function FavoritesPage() {
   const { songs, loading, error, toggleFavorite } = useFavorites();
 
   const stats = useMemo(() => sumSongStats(songs), [songs]);
+  const covers = useSongCovers(songs);
 
   async function playFrom(index: number, shuffle = false) {
     if (!auth || !songs.length) return;
     const tracks: PlayerTrack[] = await Promise.all(
-      songs.map(async (s) => ({ ...s, coverUrl: await coverArtUrl(auth, s.coverArt, 300) })),
+      songs.map(async (s) => ({ ...s, coverUrl: (await coverArtUrl(auth, s.coverArt, 300)) ?? covers[s.id] })),
     );
     await playTracks(tracks, index, {
       ...(shuffle ? { shuffle: true } : {}),
@@ -59,15 +62,18 @@ export function FavoritesPage() {
             key={song.id}
             className="track-row"
             onClick={() => void playFrom(i)}
-            onContextMenu={(e) => openSongMenu(e, [song])}
+            onContextMenu={(e) => openSongMenu(e, [{ ...song, coverUrl: covers[song.id] }])}
           >
             <span className="num">{i + 1}</span>
-            <span>
-              <div>{song.title}</div>
-              <div className="muted" style={{ fontSize: "0.85rem" }}>
-                {song.artist}
-                {song.album ? ` · ${song.album}` : ""}
-              </div>
+            <span className="search-song">
+              <Cover src={covers[song.id]} className="search-song-cover" alt="" />
+              <span>
+                <div>{song.title}</div>
+                <div className="muted" style={{ fontSize: "0.85rem" }}>
+                  {song.artist}
+                  {song.album ? ` · ${song.album}` : ""}
+                </div>
+              </span>
             </span>
             <span className="dur">{formatDuration(song.duration)}</span>
             <button

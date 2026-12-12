@@ -7,6 +7,7 @@ import {
   getRadioStations,
   type RadioStation,
 } from "../../lib/subsonic/client";
+import { confirmDialog } from "../dialog/ConfirmDialog";
 
 const LOCAL_KEY = "drift.radio.local";
 
@@ -122,7 +123,18 @@ export function RadioPage() {
   }
 
   async function remove(s: Station) {
-    if (!window.confirm(`Remove ${s.name}?`)) return;
+    const ok = await confirmDialog({
+      title: "Remove station?",
+      message: (
+        <>
+          Remove <strong>{s.name}</strong>
+          {s.local ? " from this device?" : " from your server? It will be gone for everyone on the server."}
+        </>
+      ),
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
     if (s.local) {
       const next = local.filter((x) => x.id !== s.id);
       setLocal(next);
