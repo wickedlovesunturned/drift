@@ -25,6 +25,13 @@ pub struct SessionTrack {
     pub year: Option<u32>,
     #[serde(default)]
     pub size: Option<u64>,
+    #[serde(default)]
+    pub genre: Option<String>,
+    #[serde(default)]
+    pub suffix: Option<String>,
+    /// OpenSubsonic ReplayGain block, kept as-is.
+    #[serde(default)]
+    pub replay_gain: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
