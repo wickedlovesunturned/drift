@@ -18,6 +18,7 @@ import {
   formatDuration,
   getPlaylist,
   setPlaylistSongs,
+  removeFromPlaylist,
   sumSongStats,
   type Playlist,
   type Song,
@@ -26,7 +27,10 @@ import {
 } from "../../lib/subsonic/client";
 import { Cover } from "./Cover";
 import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
+import { DownloadButton, DownloadedMark } from "../offline/DownloadButton";
 import { notifyPlaylistsChanged } from "../../lib/events";
+import { useSongMenu } from "../songmenu/SongMenu";
+import { StarRating } from "../songmenu/StarRating";
 
 type PlaylistDetail = Playlist & { entry?: Song[] };
 
@@ -42,6 +46,7 @@ function validateCoverFile(file: File): string | null {
 }
 
 export function PlaylistPage() {
+  const openSongMenu = useSongMenu();
   const { id } = useParams();
   const navigate = useNavigate();
   const { auth } = useSettings();
@@ -291,6 +296,21 @@ export function PlaylistPage() {
     }
   }
 
+  async function removeAt(index: number) {
+    if (!auth || !playlist) return;
+    const current = playlist.entry ?? [];
+    setPlaylist((prev) =>
+      prev ? { ...prev, entry: current.filter((_, j) => j !== index), songCount: current.length - 1 } : prev,
+    );
+    try {
+      await removeFromPlaylist(auth, playlist.id, [index]);
+      notifyPlaylistsChanged();
+    } catch (err) {
+      setPlaylist((prev) => (prev ? { ...prev, entry: current } : prev));
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   function onSongDragStart(index: number, e: DragEvent<HTMLLIElement>) {
     if (savingOrder) {
       e.preventDefault();
@@ -371,6 +391,7 @@ export function PlaylistPage() {
             >
               Shuffle
             </button>
+            <DownloadButton songs={playlist.entry ?? []} label="playlist" />
             <div className="playlist-menu-wrap" ref={menuRef}>
               <button
                 className="kebab-btn"
@@ -555,6 +576,11 @@ export function PlaylistPage() {
               if (suppressPlayClick) return;
               void playFrom(i);
             }}
+            onContextMenu={(e) =>
+              openSongMenu(e, [song], {
+                remove: { label: "Remove from this playlist", run: () => void removeAt(i) },
+              })
+            }
           >
             <span className="num">{i + 1}</span>
             <span className="playlist-track-main">
@@ -562,7 +588,10 @@ export function PlaylistPage() {
                 ⋮⋮
               </span>
               <span>
-                <div>{song.title}</div>
+                <div>
+                  {song.title}
+                  <DownloadedMark id={song.id} />
+                </div>
                 <div className="muted" style={{ fontSize: "0.85rem" }}>
                   {song.artist}
                   {song.album ? ` · ${song.album}` : ""}
@@ -570,6 +599,7 @@ export function PlaylistPage() {
               </span>
             </span>
             <span className="track-row-actions">
+              <StarRating song={song} size={13} className="track-rating" />
               <span className="dur">{formatDuration(song.duration)}</span>
             </span>
           </li>

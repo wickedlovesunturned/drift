@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { WrappedBanner } from "../wrapped/WrappedEntry";
+import { OfflineBanner } from "../offline/OfflineBanner";
 import { PlayerBar } from "../player/PlayerBar";
 import { PlayingNext } from "../player/PlayingNext";
 import { LyricsPanel } from "../lyrics/LyricsPanel";
@@ -21,6 +22,7 @@ import { getPlaylists, type Playlist } from "../../lib/subsonic/client";
 import { APP_NAME } from "../../lib/constants";
 import { PLAYLISTS_CHANGED_EVENT } from "../../lib/events";
 import { ResizeHandle, clamp, usePersistedWidth } from "./ResizeHandle";
+import { QuickSearch } from "../quicksearch/QuickSearch";
 
 export function AppShell() {
   const { queuePanelOpen, lyricsMode, current, setLyricsMode } = usePlayer();
@@ -120,7 +122,16 @@ export function AppShell() {
             onChange={(e) => setSearchText(e.target.value)}
             aria-label="Search library"
           />
+          <button
+            type="button"
+            className="nav-search-kbd"
+            title="Quick search (Ctrl+K)"
+            onClick={() => window.dispatchEvent(new Event("drift:quick-search"))}
+          >
+            Ctrl K
+          </button>
         </form>
+        <QuickSearch />
         <nav className="nav-links">
           <NavLink className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} to="/" end>
             <span>Home</span>
@@ -147,6 +158,24 @@ export function AppShell() {
                 to="/favorites"
               >
                 <span>Favorites</span>
+              </NavLink>
+              <NavLink
+                className={({ isActive }) => `nav-link sub${isActive ? " active" : ""}`}
+                to="/genres"
+              >
+                <span>Genres</span>
+              </NavLink>
+              <NavLink
+                className={({ isActive }) => `nav-link sub${isActive ? " active" : ""}`}
+                to="/radio"
+              >
+                <span>Radio</span>
+              </NavLink>
+              <NavLink
+                className={({ isActive }) => `nav-link sub${isActive ? " active" : ""}`}
+                to="/downloads"
+              >
+                <span>Downloads</span>
               </NavLink>
             </div>
           )}
@@ -192,6 +221,7 @@ export function AppShell() {
       <ResizeHandle onDrag={onNavDrag} ariaLabel="Resize sidebar" />
 
       <main className="main">
+        <OfflineBanner />
         <WrappedBanner />
         <Outlet />
       </main>

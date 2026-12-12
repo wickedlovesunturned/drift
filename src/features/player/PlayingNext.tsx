@@ -2,8 +2,10 @@ import { usePlayer } from "./PlayerContext";
 import { Cover } from "../library/Cover";
 import { formatDuration } from "../../lib/subsonic/client";
 import { IconClose } from "./icons";
+import { useSongMenu } from "../songmenu/SongMenu";
 
 export function PlayingNext() {
+  const openSongMenu = useSongMenu();
   const {
     upcoming,
     currentIndex,
@@ -21,7 +23,11 @@ export function PlayingNext() {
         ? "Album"
         : source?.kind === "search"
           ? "Search"
-          : null);
+          : source?.kind === "genre"
+            ? "Genre"
+            : source?.kind === "radio"
+              ? "Radio"
+              : null);
 
   return (
     <aside className="playing-next">
@@ -53,6 +59,11 @@ export function PlayingNext() {
                     type="button"
                     className="playing-next-row"
                     onClick={() => playQueueIndex(absoluteIndex)}
+                    onContextMenu={(e) =>
+                      openSongMenu(e, [track], {
+                        remove: { label: "Remove from queue", run: () => removeFromQueue(absoluteIndex) },
+                      })
+                    }
                   >
                     <Cover src={track.coverUrl} className="next-cover" alt="" />
                     <span className="next-meta">

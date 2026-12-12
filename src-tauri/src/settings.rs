@@ -23,6 +23,14 @@ pub struct AppSettings {
     pub last_fm_session_key: String,
     #[serde(default)]
     pub last_fm_scrobble_enabled: bool,
+    #[serde(default = "default_true")]
+    pub server_scrobble_enabled: bool,
+    #[serde(default)]
+    pub listen_brainz_token: String,
+    #[serde(default)]
+    pub listen_brainz_enabled: bool,
+    #[serde(default = "default_true")]
+    pub artist_info_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +52,18 @@ pub struct SettingsPayload {
     pub last_fm_session_key: String,
     #[serde(default)]
     pub last_fm_scrobble_enabled: bool,
+    #[serde(default = "default_true")]
+    pub server_scrobble_enabled: bool,
+    #[serde(default)]
+    pub listen_brainz_token: String,
+    #[serde(default)]
+    pub listen_brainz_enabled: bool,
+    #[serde(default = "default_true")]
+    pub artist_info_enabled: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// drift's own Discord application. Users can still override it in Settings.
@@ -65,6 +85,8 @@ fn load_file_settings() -> Result<AppSettings, String> {
         return Ok(AppSettings {
             discord_fallback_image_key: "app_logo".to_string(),
             discord_client_id: DEFAULT_DISCORD_CLIENT_ID.to_string(),
+            server_scrobble_enabled: true,
+            artist_info_enabled: true,
             ..Default::default()
         });
     }
@@ -119,6 +141,10 @@ pub fn get_settings() -> Result<SettingsPayload, String> {
         last_fm_username: file.last_fm_username,
         last_fm_session_key: file.last_fm_session_key,
         last_fm_scrobble_enabled: file.last_fm_scrobble_enabled,
+        server_scrobble_enabled: file.server_scrobble_enabled,
+        listen_brainz_token: file.listen_brainz_token,
+        listen_brainz_enabled: file.listen_brainz_enabled,
+        artist_info_enabled: file.artist_info_enabled,
     })
 }
 
@@ -138,6 +164,10 @@ pub fn set_settings(payload: SettingsPayload) -> Result<SettingsPayload, String>
         last_fm_username: payload.last_fm_username.trim().to_string(),
         last_fm_session_key: payload.last_fm_session_key.trim().to_string(),
         last_fm_scrobble_enabled: payload.last_fm_scrobble_enabled,
+        server_scrobble_enabled: payload.server_scrobble_enabled,
+        listen_brainz_token: payload.listen_brainz_token.trim().to_string(),
+        listen_brainz_enabled: payload.listen_brainz_enabled,
+        artist_info_enabled: payload.artist_info_enabled,
     };
     save_file_settings(&settings)?;
     save_password(&payload.password)?;

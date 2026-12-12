@@ -10,19 +10,23 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Song } from "../../lib/subsonic/client";
-import { coverArtUrl, streamUrl } from "../../lib/subsonic/client";
+import { coverArtUrl, streamUrl, type AuthConfig } from "../../lib/subsonic/client";
+import { isDownloaded, isOnline, offlineAudioUrl, offlineCoverUrl, offlineStore } from "../../lib/offline";
 import { buildSources, pickAutoplaySongs } from "./autoplay";
 import { useSettings } from "../settings/SettingsContext";
 import { useMediaSession } from "./useMediaSession";
+import { AudioEngine, type EngineTrack } from "./audioEngine";
 
 export interface PlayerTrack extends Song {
   coverUrl?: string;
+  /** Set for internet radio: the station's stream, played as-is. */
+  radioUrl?: string;
   /** Added by autoplay after the queue ran out (for play history). */
   autoplay?: boolean;
 }
 
 export interface PlaybackSource {
-  kind: "playlist" | "album" | "search" | "queue";
+  kind: "playlist" | "album" | "search" | "queue" | "genre" | "radio";
   id?: string;
   name?: string;
 }
@@ -50,6 +54,80 @@ function loadAutoDjPrefs(): AutoDjPrefs {
   } catch {
     return AUTO_DJ_DEFAULTS;
   }
+}
+
+export type ReplayGainMode = "off" | "track" | "album" | "auto";
+
+export interface PlaybackPrefs {
+  /** Start the next track exactly as the current one ends. */
+  gapless: boolean;
+  /** Seconds of overlap between tracks; 0 turns crossfade off. */
+  crossfadeSec: number;
+  /** Keep albums gapless even with crossfade on (live albums, DJ mixes). */
+  crossfadeSkipAlbum: boolean;
+  replayGain: ReplayGainMode;
+  /** Extra gain in dB applied on top of ReplayGain. */
+  replayGainPreamp: number;
+  /** Lower the gain when the peak would clip. */
+  replayGainClipGuard: boolean;
+}
+
+const PLAYBACK_KEY = "drift.playback";
+
+const PLAYBACK_DEFAULTS: PlaybackPrefs = {
+  gapless: true,
+  crossfadeSec: 0,
+  crossfadeSkipAlbum: true,
+  replayGain: "auto",
+  replayGainPreamp: 0,
+  replayGainClipGuard: true,
+};
+
+function loadPlaybackPrefs(): PlaybackPrefs {
+  try {
+    const raw = localStorage.getItem(PLAYBACK_KEY);
+    if (!raw) return PLAYBACK_DEFAULTS;
+    return { ...PLAYBACK_DEFAULTS, ...(JSON.parse(raw) as Partial<PlaybackPrefs>) };
+  } catch {
+    return PLAYBACK_DEFAULTS;
+  }
+}
+
+/**
+ * Linear gain for a track. "auto" uses album gain while an album plays in order, track
+ * gain otherwise, which is what most players do.
+ */
+export function replayGainFactor(
+  track: PlayerTrack,
+  prefs: PlaybackPrefs,
+  source: PlaybackSource | null,
+  shuffled: boolean,
+): number {
+  if (prefs.replayGain === "off") return 1;
+  const rg = track.replayGain;
+  const useAlbum =
+    prefs.replayGain === "album" ||
+    (prefs.replayGain === "auto" && source?.kind === "album" && !shuffled);
+  const gainDb = useAlbum ? rg?.albumGain ?? rg?.trackGain : rg?.trackGain ?? rg?.albumGain;
+  const peak = useAlbum ? rg?.albumPeak ?? rg?.trackPeak : rg?.trackPeak ?? rg?.albumPeak;
+  const db = (gainDb ?? rg?.fallbackGain ?? 0) + prefs.replayGainPreamp;
+  let factor = Math.pow(10, db / 20);
+  if (prefs.replayGainClipGuard && peak && peak > 0) factor = Math.min(factor, 1 / peak);
+  return Number.isFinite(factor) && factor > 0 ? factor : 1;
+}
+
+/** Radio stream, local file when downloaded, else the server stream. */
+async function resolveSource(auth: AuthConfig, track: PlayerTrack) {
+  if (track.radioUrl) return { url: track.radioUrl };
+  const id = track.id;
+  if (isDownloaded(id)) {
+    try {
+      return await offlineAudioUrl(id);
+    } catch {
+      /* file missing on disk: fall back to streaming */
+    }
+  }
+  return { url: await streamUrl(auth, id) };
 }
 
 /** Volume moves in 5% notches so the readout is always a round number. */
@@ -151,7 +229,10 @@ function toSessionTrack(track: PlayerTrack): PlayerTrack {
     year: track.year,
     genre: track.genre,
     size: track.size,
+    suffix: track.suffix,
+    replayGain: track.replayGain,
     autoplay: track.autoplay,
+    radioUrl: track.radioUrl,
   };
 }
 
@@ -180,6 +261,8 @@ interface PlayerContextValue {
     opts?: { shuffle?: boolean; source?: PlaybackSource },
   ) => Promise<void>;
   playQueueIndex: (index: number) => void;
+  playNext: (tracks: PlayerTrack[]) => void;
+  addToQueue: (tracks: PlayerTrack[]) => void;
   removeFromQueue: (index: number) => void;
   removeCurrentFromQueue: () => void;
   toggle: () => void;
@@ -209,13 +292,15 @@ interface PlayerContextValue {
   setAutoDjMode: (mode: AutoDjMode) => void;
   setAutoDjCount: (count: number) => void;
   setAutoDjTrigger: (count: number) => void;
+  playbackPrefs: PlaybackPrefs;
+  setPlaybackPrefs: (patch: Partial<PlaybackPrefs>) => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { auth } = useSettings();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const engineRef = useRef<AudioEngine | null>(null);
   const queueRef = useRef<PlayerTrack[]>([]);
   const currentIndexRef = useRef(-1);
   const queueLenRef = useRef(0);
@@ -258,6 +343,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [autoDjCount, setAutoDjCountState] = useState(autoDjPrefs.count);
   const [autoDjTrigger, setAutoDjTriggerState] = useState(autoDjPrefs.trigger);
   const autoDjLoadingRef = useRef(false);
+  const [playbackPrefs, setPlaybackPrefsState] = useState<PlaybackPrefs>(loadPlaybackPrefs);
+  const playbackPrefsRef = useRef(playbackPrefs);
+  playbackPrefsRef.current = playbackPrefs;
   sleepTimerEndsAtRef.current = sleepTimerEndsAt;
 
   const current = currentIndex >= 0 ? queue[currentIndex] ?? null : null;
@@ -323,92 +411,100 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const q = queueRef.current;
     if (idx < 0 || q.length === 0) return;
 
-    // Repeat one is handled on track end; Next always advances.
-
-    if (shuffleRef.current) {
-      const played = q.slice(0, idx + 1);
-      const remaining = q.slice(idx + 1);
-
-      if (remaining.length > 0) {
-        const reordered = smartShuffle(remaining, played.slice(-6));
-        setQueue([...played, ...reordered]);
-        setCurrentIndex(idx + 1);
-        return;
-      }
-
-      if (repeatRef.current === "all" && q.length > 1) {
-        const currentTrack = q[idx];
-        const others = smartShuffle(
-          q.filter((_, i) => i !== idx),
-          [currentTrack],
-        );
-        setQueue([currentTrack, ...others]);
-        setCurrentIndex(1);
-        return;
-      }
-
-      return;
-    }
-
+    // Repeat one is handled on track end; Next always advances. Shuffle order is decided
+    // up front (playTracks / toggleShuffle), so the next track is known early enough to
+    // preload it for gapless playback and crossfade.
     if (idx < q.length - 1) {
       setCurrentIndex(idx + 1);
       return;
     }
-    if (repeatRef.current === "all" && q.length > 0) {
-      setCurrentIndex(0);
+    if (repeatRef.current !== "all" || q.length === 0) return;
+    if (shuffleRef.current && q.length > 1) {
+      const currentTrack = q[idx];
+      const others = smartShuffle(
+        q.filter((_, i) => i !== idx),
+        [currentTrack],
+      );
+      setQueue([currentTrack, ...others]);
+      setCurrentIndex(1);
+      return;
     }
+    setCurrentIndex(0);
   }, []);
 
+  const trackGain = useCallback(
+    (track: PlayerTrack) =>
+      replayGainFactor(track, playbackPrefsRef.current, sourceRef.current, shuffleRef.current),
+    [],
+  );
+
+  const engineTrack = useCallback(
+    (track: PlayerTrack): EngineTrack | null => {
+      if (!auth) return null;
+      return {
+        id: track.id,
+        gain: trackGain(track),
+        durationHint: track.duration ?? 0,
+        resolve: () => resolveSource(auth, track),
+      };
+    },
+    [auth, trackGain],
+  );
+
   useEffect(() => {
-    const audio = new Audio();
-    audio.preload = "metadata";
-    audioRef.current = audio;
-
-    const onTime = () => {
-      const ms = (audio.currentTime || 0) * 1000;
-      positionRef.current = ms;
-      setPositionMs(ms);
-    };
-    const onMeta = () => setDurationMs((audio.duration || 0) * 1000);
-    const onPlay = () => {
-      playingRef.current = true;
-      setPlaying(true);
-      void persistSession(true);
-    };
-    const onPause = () => {
-      playingRef.current = false;
-      setPlaying(false);
-      void persistSession(true);
-    };
-    const onEnded = () => {
-      if (sleepTimerEndsAtRef.current != null && Date.now() >= sleepTimerEndsAtRef.current) {
-        audio.pause();
-        sleepTimerEndsAtRef.current = null;
-        setSleepTimerEndsAt(null);
-        return;
-      }
-      if (repeatRef.current === "one") {
-        audio.currentTime = 0;
-        void audio.play();
-        return;
-      }
-      advanceFrom(currentIndexRef.current);
-    };
-
-    audio.addEventListener("timeupdate", onTime);
-    audio.addEventListener("loadedmetadata", onMeta);
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", onEnded);
-
+    const engine = new AudioEngine({
+      onTime: (ms) => {
+        positionRef.current = ms;
+        setPositionMs(ms);
+      },
+      onDuration: (ms) => setDurationMs(ms),
+      onPlayState: (isPlaying) => {
+        playingRef.current = isPlaying;
+        setPlaying(isPlaying);
+        void persistSession(true);
+      },
+      onEnded: () => {
+        if (sleepTimerEndsAtRef.current != null && Date.now() >= sleepTimerEndsAtRef.current) {
+          sleepTimerEndsAtRef.current = null;
+          setSleepTimerEndsAt(null);
+          return;
+        }
+        if (repeatRef.current === "one") {
+          engine.seek(0);
+          engine.play();
+          return;
+        }
+        advanceFrom(currentIndexRef.current);
+      },
+      onAdvance: (id) => {
+        // The engine already started this track; make the queue point at it without reloading.
+        loadedTrackIdRef.current = id;
+        const q = queueRef.current;
+        const idx = currentIndexRef.current;
+        let target = q.findIndex((t, i) => i > idx && t.id === id);
+        if (target < 0 && q[0]?.id === id) target = 0;
+        if (target >= 0) {
+          currentIndexRef.current = target;
+          setCurrentIndex(target);
+        }
+      },
+      onError: (id) => {
+        console.warn("[player] could not play", id);
+        playingRef.current = false;
+        setPlaying(false);
+      },
+      canAdvance: () =>
+        !(sleepTimerEndsAtRef.current != null && Date.now() >= sleepTimerEndsAtRef.current),
+    });
+    engine.setVolume(volumeRef.current);
+    engine.setOptions({
+      crossfadeMs: playbackPrefsRef.current.crossfadeSec * 1000,
+      gapless: playbackPrefsRef.current.gapless,
+    });
+    engineRef.current = engine;
     return () => {
-      audio.pause();
-      audio.removeEventListener("timeupdate", onTime);
-      audio.removeEventListener("loadedmetadata", onMeta);
-      audio.removeEventListener("play", onPlay);
-      audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("ended", onEnded);
-      audioRef.current = null;
+      engine.destroy();
+      engineRef.current = null;
     };
   }, [advanceFrom, persistSession]);
 
@@ -416,7 +512,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (sleepTimerEndsAt == null) return;
     const remaining = Math.max(0, sleepTimerEndsAt - Date.now());
     const timer = window.setTimeout(() => {
-      audioRef.current?.pause();
+      engineRef.current?.pause();
       sleepTimerEndsAtRef.current = null;
       setSleepTimerEndsAt(null);
     }, remaining);
@@ -424,8 +520,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [sleepTimerEndsAt]);
 
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume;
+    engineRef.current?.setVolume(volume);
   }, [volume]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PLAYBACK_KEY, JSON.stringify(playbackPrefs));
+    } catch {
+      /* prefs just won't persist */
+    }
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setOptions({ crossfadeMs: playbackPrefs.crossfadeSec * 1000, gapless: playbackPrefs.gapless });
+    const byId = new Map(queueRef.current.map((t) => [t.id, t]));
+    engine.refreshGains((id) => {
+      const t = byId.get(id);
+      return t ? trackGain(t) : undefined;
+    });
+  }, [playbackPrefs, source, shuffle, trackGain]);
 
   // Restore saved session once auth is ready.
   useEffect(() => {
@@ -525,59 +637,39 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const loadAndPlay = useCallback(
     async (track: PlayerTrack) => {
-      if (!auth || !audioRef.current) return;
-      const url = await streamUrl(auth, track.id);
-      const audio = audioRef.current;
-      const seekTo = restoreSeekRef.current;
+      const engine = engineRef.current;
+      const et = engineTrack(track);
+      if (!engine || !et) return;
+      // A live stream can't resume mid-way; it starts from "now".
+      const seekTo = track.radioUrl ? null : restoreSeekRef.current;
       const shouldPlay = restoreSeekRef.current != null ? restorePlayRef.current : true;
       restoreSeekRef.current = null;
       restorePlayRef.current = false;
 
-      audio.src = url;
       setDurationMs((track.duration ?? 0) * 1000);
-
-      const applySeek = () => {
-        if (seekTo != null && seekTo > 0) {
-          try {
-            audio.currentTime = seekTo / 1000;
-          } catch {
-            /* ignore */
-          }
-          positionRef.current = seekTo;
-          setPositionMs(seekTo);
-        } else {
-          positionRef.current = 0;
-          setPositionMs(0);
-        }
-      };
-
-      if (seekTo != null && seekTo > 0) {
-        await new Promise<void>((resolve) => {
-          const onReady = () => {
-            audio.removeEventListener("loadedmetadata", onReady);
-            applySeek();
-            resolve();
-          };
-          audio.addEventListener("loadedmetadata", onReady);
-          // Fallback if metadata already available.
-          if (audio.readyState >= 1) onReady();
-        });
-      } else {
-        applySeek();
-      }
-
-      if (shouldPlay) {
-        try {
-          await audio.play();
-        } catch {
-          /* autoplay may be blocked after restore */
-        }
-      } else {
-        audio.pause();
-      }
+      positionRef.current = seekTo ?? 0;
+      setPositionMs(seekTo ?? 0);
+      await engine.load(et, { autoplay: shouldPlay, seekMs: seekTo });
     },
-    [auth],
+    [engineTrack],
   );
+
+  // Tell the engine what comes next so it can buffer it for gapless playback / crossfade.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || currentIndex < 0) return;
+    const cur = queue[currentIndex];
+    let nextTrack: PlayerTrack | null = null;
+    // Live radio never ends on its own, so there's nothing to line up.
+    if (repeat !== "one" && !cur?.radioUrl) {
+      if (currentIndex < queue.length - 1) nextTrack = queue[currentIndex + 1];
+      else if (repeat === "all" && !shuffle && queue.length > 1) nextTrack = queue[0];
+    }
+    const prefs = playbackPrefs;
+    const sameAlbum = Boolean(nextTrack && cur?.albumId && nextTrack.albumId === cur.albumId);
+    const crossfade = prefs.crossfadeSec > 0 && !(prefs.crossfadeSkipAlbum && sameAlbum);
+    engine.preload(nextTrack ? engineTrack(nextTrack) : null, crossfade);
+  }, [queue, currentIndex, repeat, shuffle, playbackPrefs, engineTrack]);
 
   const setSleepTimer = useCallback((minutes: number | null) => {
     const endsAt = minutes == null ? null : Date.now() + minutes * 60_000;
@@ -591,7 +683,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (repeatRef.current !== "off") return;
     if (queueRef.current.length - currentIndexRef.current - 1 > autoDjTrigger) return;
     const track = queueRef.current[currentIndexRef.current];
-    if (!track) return;
+    if (!track || track.radioUrl) return;
     autoDjLoadingRef.current = true;
     try {
       const recent = queueRef.current.slice(Math.max(0, currentIndexRef.current - 9), currentIndexRef.current + 1);
@@ -643,6 +735,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       startIndex = 0,
       opts?: { shuffle?: boolean; source?: PlaybackSource },
     ) => {
+      if (!isOnline()) {
+        // Without the server only downloaded songs can play.
+        const picked = tracks[startIndex];
+        tracks = tracks.filter((t) => isDownloaded(t.id));
+        startIndex = picked ? Math.max(0, tracks.findIndex((t) => t.id === picked.id)) : 0;
+        // Server cover URLs won't load either; use the art saved with the download.
+        const entries = offlineStore.get().entries;
+        tracks = await Promise.all(
+          tracks.map(async (t) => ({
+            ...t,
+            coverUrl: (await offlineCoverUrl(entries.get(t.id)?.coverKey)) ?? t.coverUrl,
+          })),
+        );
+      }
       if (!tracks.length) return;
       const explicitShuffle = opts?.shuffle === true;
       const shouldShuffle = explicitShuffle || shuffleRef.current;
@@ -683,6 +789,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  /** Inserts tracks right after the current one (or starts playing them). */
+  const playNext = useCallback(
+    (tracks: PlayerTrack[]) => {
+      if (!tracks.length) return;
+      const q = queueRef.current;
+      const idx = currentIndexRef.current;
+      if (!q.length || idx < 0) {
+        void playTracks(tracks, 0);
+        return;
+      }
+      setQueue([...q.slice(0, idx + 1), ...tracks, ...q.slice(idx + 1)]);
+    },
+    [playTracks],
+  );
+
+  /** Appends tracks to the end of the queue (or starts playing them). */
+  const addToQueue = useCallback(
+    (tracks: PlayerTrack[]) => {
+      if (!tracks.length) return;
+      const q = queueRef.current;
+      if (!q.length || currentIndexRef.current < 0) {
+        void playTracks(tracks, 0);
+        return;
+      }
+      setQueue([...q, ...tracks]);
+    },
+    [playTracks],
+  );
+
   const playQueueIndex = useCallback((index: number) => {
     setCurrentIndex((idx) => {
       if (index < 0 || index >= queueLenRef.current) return idx;
@@ -704,11 +839,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setQueue(nextQueue);
     setCurrentIndex(nextIndex);
     if (nextQueue.length === 0) {
-      const audio = audioRef.current;
-      if (audio) {
-        audio.pause();
-        audio.removeAttribute("src");
-      }
+      engineRef.current?.stop();
       setPlaying(false);
       setPositionMs(0);
       setDurationMs(0);
@@ -722,20 +853,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [removeFromQueue]);
 
   const toggle = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || !current) return;
-    if (audio.paused) void audio.play();
-    else audio.pause();
+    const engine = engineRef.current;
+    if (!engine || !current) return;
+    if (engine.paused) engine.play();
+    else engine.pause();
   }, [current]);
 
   const play = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || !current) return;
-    if (audio.paused) void audio.play();
+    const engine = engineRef.current;
+    if (!engine || !current) return;
+    if (engine.paused) engine.play();
   }, [current]);
 
   const pause = useCallback(() => {
-    audioRef.current?.pause();
+    engineRef.current?.pause();
   }, []);
 
   const next = useCallback(() => {
@@ -743,9 +874,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [advanceFrom]);
 
   const prev = useCallback(() => {
-    const audio = audioRef.current;
-    if (audio && audio.currentTime > 3) {
-      audio.currentTime = 0;
+    const engine = engineRef.current;
+    if (engine && engine.currentTimeMs > 3000) {
+      engine.seek(0);
       return;
     }
     setCurrentIndex((idx) => (idx > 0 ? idx - 1 : idx));
@@ -753,9 +884,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const seek = useCallback(
     (ms: number) => {
-      const audio = audioRef.current;
-      if (!audio) return;
-      audio.currentTime = ms / 1000;
+      const engine = engineRef.current;
+      if (!engine) return;
+      engine.seek(ms);
       positionRef.current = ms;
       setPositionMs(ms);
       void persistSession(true);
@@ -765,9 +896,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const seekBy = useCallback(
     (deltaMs: number) => {
-      const audio = audioRef.current;
-      if (!audio || !current) return;
-      const totalMs = (audio.duration || 0) * 1000;
+      const engine = engineRef.current;
+      if (!engine || !current) return;
+      const totalMs = engine.durationMs;
       const target = Math.max(0, positionRef.current + deltaMs);
       seek(totalMs > 0 ? Math.min(totalMs, target) : target);
     },
@@ -879,6 +1010,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setLastPathState(path);
   }, []);
 
+  const setPlaybackPrefs = useCallback((patch: Partial<PlaybackPrefs>) => {
+    setPlaybackPrefsState((prev) => {
+      const next = { ...prev, ...patch };
+      next.crossfadeSec = Math.max(0, Math.min(12, Math.round(next.crossfadeSec)));
+      next.replayGainPreamp = Math.max(-15, Math.min(15, next.replayGainPreamp));
+      return next;
+    });
+  }, []);
+
   const setAutoDjEnabled = useCallback((enabled: boolean) => setAutoDjEnabledState(enabled), []);
   const setAutoDjMode = useCallback((mode: AutoDjMode) => setAutoDjModeState(mode), []);
   const setAutoDjCount = useCallback((count: number) => setAutoDjCountState(Math.max(1, Math.min(20, count))), []);
@@ -935,6 +1075,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       lastPath,
       playTracks,
       playQueueIndex,
+      playNext,
+      addToQueue,
       removeFromQueue,
       removeCurrentFromQueue,
       toggle,
@@ -964,6 +1106,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setAutoDjMode,
       setAutoDjCount,
       setAutoDjTrigger,
+      playbackPrefs,
+      setPlaybackPrefs,
     }),
     [
       queue,
@@ -984,6 +1128,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       lastPath,
       playTracks,
       playQueueIndex,
+      playNext,
+      addToQueue,
       removeFromQueue,
       removeCurrentFromQueue,
       toggle,
@@ -1013,6 +1159,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setAutoDjMode,
       setAutoDjCount,
       setAutoDjTrigger,
+      playbackPrefs,
+      setPlaybackPrefs,
     ],
   );
 
