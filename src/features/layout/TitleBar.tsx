@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { IconSettings } from "../player/icons";
+import { usePlayer } from "../player/PlayerContext";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { APP_NAME } from "../../lib/constants";
 import { useNavHistory } from "./useNavHistory";
@@ -15,6 +18,16 @@ import {
 export function TitleBar({ showNav }: { showNav: boolean }) {
   const { canGoBack, canGoForward, goBack, goForward } = useNavHistory();
   const [maximized, setMaximized] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const onSettings = location.pathname.startsWith("/settings");
+  const { lyricsMode, setLyricsMode } = usePlayer();
+
+  function toggleSettings() {
+    if (lyricsMode === "full") setLyricsMode("off");
+    if (onSettings) navigate(-1);
+    else navigate("/settings");
+  }
 
   // Resolves to null outside Tauri so `npm run dev` in a plain browser still renders.
   const appWindow = useMemo(() => {
@@ -81,6 +94,18 @@ export function TitleBar({ showNav }: { showNav: boolean }) {
       <div className="titlebar-controls" data-tauri-drag-region>
         <div className="titlebar-drag-spacer" data-tauri-drag-region />
         {showNav && <WrappedTitlebarButton />}
+        {showNav && (
+          <button
+            type="button"
+            className={`titlebar-icon-btn${onSettings ? " active" : ""}`}
+            onClick={toggleSettings}
+            aria-label="Settings"
+            aria-pressed={onSettings}
+            title="Settings"
+          >
+            <IconSettings size={16} />
+          </button>
+        )}
         <button
           type="button"
           className="win-btn"

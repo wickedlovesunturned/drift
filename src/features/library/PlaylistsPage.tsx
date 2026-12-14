@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSettings } from "../settings/SettingsContext";
 import {
   coverArtUrl,
@@ -8,6 +8,7 @@ import {
   type Playlist,
 } from "../../lib/subsonic/client";
 import { PlaylistCard } from "./Cover";
+import { IconPlus } from "../player/icons";
 import { notifyPlaylistsChanged } from "../../lib/events";
 
 export function PlaylistsPage() {
@@ -15,7 +16,15 @@ export function PlaylistsPage() {
   const { auth } = useSettings();
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [covers, setCovers] = useState<Record<string, string>>({});
-  const [createOpen, setCreateOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [createOpen, setCreateOpen] = useState(params.get("new") === "1");
+
+  useEffect(() => {
+    if (params.get("new") === "1") {
+      setCreateOpen(true);
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +86,7 @@ export function PlaylistsPage() {
       <div className="section-title-row">
         <h1 className="section-title">Playlists</h1>
         <button className="create-pill-btn" type="button" onClick={() => setCreateOpen(true)}>
-          <span className="plus">+</span>
+          <IconPlus size={16} />
           <span>Create</span>
         </button>
       </div>

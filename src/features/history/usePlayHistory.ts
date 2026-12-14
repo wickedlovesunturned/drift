@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { scrobbleThresholdMs } from "../../lib/lastfm";
-import { usePlayer, type PlayerTrack } from "../player/PlayerContext";
+import { usePlayer, usePlayerPosition, type PlayerTrack } from "../player/PlayerContext";
 
 /** Matches history::PlayRecord in src-tauri/src/history.rs. */
 interface PlayRecord {
@@ -70,7 +70,8 @@ function save(record: PlayRecord) {
  * The listen in progress is mirrored to localStorage so closing drift mid-song keeps it.
  */
 export function usePlayHistory() {
-  const { current, playing, positionMs, durationMs, source } = usePlayer();
+  const { current, playing, source } = usePlayer();
+  const { positionMs, durationMs } = usePlayerPosition();
   const listenRef = useRef<Listen | null>(null);
 
   // Save the listen that was in progress when drift last closed.

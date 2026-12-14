@@ -130,12 +130,11 @@ async function resolveSource(auth: AuthConfig, track: PlayerTrack) {
   return { url: await streamUrl(auth, id) };
 }
 
-/** Volume moves in 5% notches so the readout is always a round number. */
-export const VOLUME_STEP = 0.05;
+export const VOLUME_STEP = 0.01;
 
 function snapVolume(v: number): number {
   const clamped = Math.min(1, Math.max(0, v));
-  return Math.round(clamped / VOLUME_STEP) * VOLUME_STEP;
+  return Math.round(clamped * 100) / 100;
 }
 
 interface PlaybackSessionPayload {
@@ -246,8 +245,6 @@ interface PlayerContextValue {
   repeat: RepeatMode;
   queuePanelOpen: boolean;
   lyricsMode: LyricsMode;
-  positionMs: number;
-  durationMs: number;
   volume: number;
   /** Bumped on every user-driven volume change so the on-screen readout can flash. */
   volumeNudge: number;
@@ -297,6 +294,18 @@ interface PlayerContextValue {
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
+
+/**
+ * Playback position lives in its own context. It changes several times a
+ * second, and keeping it out of PlayerContext means pages, the sidebar and the
+ * title bar don't re-render on every tick while music plays.
+ */
+export interface PlayerPositionValue {
+  positionMs: number;
+  durationMs: number;
+}
+
+const PlayerPositionContext = createContext<PlayerPositionValue>({ positionMs: 0, durationMs: 0 });
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { auth } = useSettings();
@@ -1065,8 +1074,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       repeat,
       queuePanelOpen,
       lyricsMode,
-      positionMs,
-      durationMs,
       volume,
       volumeNudge,
       muted: volume === 0,
@@ -1119,8 +1126,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       repeat,
       queuePanelOpen,
       lyricsMode,
-      positionMs,
-      durationMs,
       volume,
       volumeNudge,
       source,
@@ -1164,7 +1169,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+  const positionValue = useMemo(() => ({ positionMs, durationMs }), [positionMs, durationMs]);
+
+  return (
+    <PlayerContext.Provider value={value}>
+      <PlayerPositionContext.Provider value={positionValue}>{children}</PlayerPositionContext.Provider>
+    </PlayerContext.Provider>
+  );
+}
+
+/** Current playback position. Only components that draw it should use this. */
+export function usePlayerPosition() {
+  return useContext(PlayerPositionContext);
 }
 
 export function usePlayer() {

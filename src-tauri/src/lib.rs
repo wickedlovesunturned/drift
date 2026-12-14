@@ -1,5 +1,7 @@
 mod discord;
 mod history;
+#[cfg(windows)]
+mod memory;
 mod offline;
 mod session;
 mod settings;
@@ -214,6 +216,8 @@ pub fn run() {
             if let Err(e) = thumbbar::install(_app.handle()) {
                 eprintln!("[thumbbar] {e}");
             }
+            #[cfg(windows)]
+            memory::install(_app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
