@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { usePlayer } from "../player/PlayerContext";
+import { usePlayer, usePlayerPosition } from "../player/PlayerContext";
 import { useSettings } from "../settings/SettingsContext";
 import { fetchPublicAlbumArt, fetchSongLink } from "../../lib/albumArt";
 
@@ -33,7 +33,8 @@ function padDiscordText(value: string): string {
 
 export function useDiscordPresence() {
   const { settings } = useSettings();
-  const { current, playing, positionMs, durationMs } = usePlayer();
+  const { current, playing } = usePlayer();
+  const { positionMs, durationMs } = usePlayerPosition();
   const positionRef = useRef(positionMs);
   const durationRef = useRef(durationMs);
   const coverCacheRef = useRef<{ trackKey: string; url: string | null }>({

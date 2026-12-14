@@ -3,7 +3,7 @@ import { scrobble } from "../../lib/subsonic/client";
 import { scrobbleThresholdMs } from "../../lib/lastfm";
 import { submitListen, submitPlayingNow, type ListenTrack } from "../../lib/listenbrainz";
 import { offlineStore } from "../../lib/offline";
-import { usePlayer } from "../player/PlayerContext";
+import { usePlayer, usePlayerPosition } from "../player/PlayerContext";
 import { useSettings } from "../settings/SettingsContext";
 
 /**
@@ -45,7 +45,8 @@ interface TrackState {
 
 export function useScrobbling() {
   const { auth, settings } = useSettings();
-  const { current, playing, positionMs, durationMs } = usePlayer();
+  const { current, playing } = usePlayer();
+  const { positionMs, durationMs } = usePlayerPosition();
   const stateRef = useRef<TrackState | null>(null);
   const flushingRef = useRef(false);
 

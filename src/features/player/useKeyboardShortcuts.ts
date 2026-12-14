@@ -62,10 +62,10 @@ export function useKeyboardShortcuts(onToggleFavorite?: () => void) {
           seekBy(-SEEK_LARGE_MS);
           break;
         case "ArrowUp":
-          adjustVolume(1);
+          adjustVolume(5);
           break;
         case "ArrowDown":
-          adjustVolume(-1);
+          adjustVolume(-5);
           break;
         case "m":
         case "M":

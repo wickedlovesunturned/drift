@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 export interface SelectOption<T extends string | number> {
@@ -25,7 +25,10 @@ export function Select<T extends string | number>({
   className?: string;
   ariaLabel?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // The list stays mounted for a short exit animation after it closes.
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef<number | null>(null);
   const [active, setActive] = useState(0);
   const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -36,35 +39,69 @@ export function Select<T extends string | number>({
   );
   const selected = options[selectedIndex];
 
+  const openRef = useRef(false);
+  const setOpen = useCallback((next: boolean | ((v: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(openRef.current) : next;
+    if (value === openRef.current) return;
+    openRef.current = value;
+    if (leaveTimer.current != null) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    if (value) {
+      setLeaving(false);
+    } else {
+      setLeaving(true);
+      leaveTimer.current = window.setTimeout(() => {
+        leaveTimer.current = null;
+        setLeaving(false);
+      }, 110);
+    }
+    setOpenState(value);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (leaveTimer.current != null) window.clearTimeout(leaveTimer.current);
+    },
+    [],
+  );
+
   useLayoutEffect(() => {
     if (!open) return;
+    setActive(selectedIndex);
     const r = buttonRef.current?.getBoundingClientRect();
     if (!r) return;
     const listH = Math.min(options.length * 34 + 10, 300);
     const up = r.bottom + listH + 8 > window.innerHeight && r.top - listH - 8 > 0;
     setPos({ left: r.left, top: up ? r.top - listH - 4 : r.bottom + 4, width: r.width, up });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, options.length]);
 
   useEffect(() => {
     if (!open) return;
-    setActive(selectedIndex);
     function onDown(e: MouseEvent) {
       const t = e.target as Node;
       if (buttonRef.current?.contains(t) || listRef.current?.contains(t)) return;
       setOpen(false);
     }
     const close = () => setOpen(false);
+    // Scrolling the page closes the list, but scrolling the list itself doesn't.
+    const onScroll = (e: Event) => {
+      if (listRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
     window.addEventListener("mousedown", onDown, true);
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
-    document.addEventListener("scroll", close, true);
+    document.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("mousedown", onDown, true);
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
-      document.removeEventListener("scroll", close, true);
+      document.removeEventListener("scroll", onScroll, true);
     };
-  }, [open, selectedIndex]);
+  }, [open, setOpen]);
 
   // The list lives in a portal; keep clicks on it from reaching "click outside"
   // handlers of whatever panel the select sits in (e.g. the Auto DJ popover).
@@ -84,7 +121,9 @@ export function Select<T extends string | number>({
     const o = options[i];
     setOpen(false);
     buttonRef.current?.focus();
-    if (o && o.value !== value) onChange(o.value);
+    // Low priority, so a page that re-renders a big list on change (genres)
+    // never blocks the dropdown from closing smoothly.
+    if (o && o.value !== value) startTransition(() => onChange(o.value));
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -129,11 +168,11 @@ export function Select<T extends string | number>({
           <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {open &&
+      {(open || leaving) &&
         createPortal(
           <div
             ref={listRef}
-            className={`ui-select-list${pos?.up ? " up" : ""}`}
+            className={`ui-select-list${pos?.up ? " up" : ""}${open ? "" : " leaving"}`}
             role="listbox"
             style={pos ? { left: pos.left, top: pos.top, minWidth: pos.width } : { visibility: "hidden" }}
           >
@@ -146,7 +185,7 @@ export function Select<T extends string | number>({
                 aria-selected={o.value === value}
                 className={`ui-select-option${i === active ? " active" : ""}${o.value === value ? " selected" : ""}`}
                 onMouseMove={() => active !== i && setActive(i)}
-                onClick={() => pick(i)}
+                onClick={() => open && pick(i)}
               >
                 <span>{o.label}</span>
                 {o.value === value && (

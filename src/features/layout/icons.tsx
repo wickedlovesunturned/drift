@@ -12,7 +12,7 @@ function Svg({ size = 16, className, children }: IconProps & { children: ReactNo
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.9"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -26,7 +26,7 @@ function Svg({ size = 16, className, children }: IconProps & { children: ReactNo
 export function IconChevronLeft({ size }: IconProps) {
   return (
     <Svg size={size}>
-      <path d="M14.5 5l-7 7 7 7" />
+      <path d="m15 6l-6 6l6 6" />
     </Svg>
   );
 }
@@ -34,21 +34,22 @@ export function IconChevronLeft({ size }: IconProps) {
 export function IconChevronRight({ size }: IconProps) {
   return (
     <Svg size={size}>
-      <path d="M9.5 5l7 7-7 7" />
+      <path d="m9 6l6 6l-6 6" />
     </Svg>
   );
 }
 
-/* Window controls use a 10x10 box at 1px so they match native Segoe MDL2 weight. */
 function WinSvg({ children }: { children: ReactNode }) {
   return (
     <svg
-      width="10"
-      height="10"
-      viewBox="0 0 10 10"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden
     >
       {children}
@@ -59,7 +60,7 @@ function WinSvg({ children }: { children: ReactNode }) {
 export function IconWinMinimize() {
   return (
     <WinSvg>
-      <path d="M0 5.5h10" />
+      <path d="M2.5 6h7" />
     </WinSvg>
   );
 }
@@ -67,7 +68,7 @@ export function IconWinMinimize() {
 export function IconWinMaximize() {
   return (
     <WinSvg>
-      <rect x="0.5" y="0.5" width="9" height="9" />
+      <rect x="2" y="2" width="8" height="8" rx="2.2" />
     </WinSvg>
   );
 }
@@ -75,8 +76,8 @@ export function IconWinMaximize() {
 export function IconWinRestore() {
   return (
     <WinSvg>
-      <rect x="0.5" y="2.5" width="7" height="7" />
-      <path d="M2.5 2.5v-2h7v7h-2" />
+      <rect x="1.75" y="4" width="6.25" height="6.25" rx="1.8" />
+      <path d="M4.25 1.75h3.9a2.1 2.1 0 0 1 2.1 2.1v3.9" />
     </WinSvg>
   );
 }
@@ -84,8 +85,7 @@ export function IconWinRestore() {
 export function IconWinClose() {
   return (
     <WinSvg>
-      <path d="M0.5 0.5l9 9" />
-      <path d="M9.5 0.5l-9 9" />
+      <path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" />
     </WinSvg>
   );
 }
