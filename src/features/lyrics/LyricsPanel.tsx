@@ -59,19 +59,24 @@ export function LyricsPanel({ compact, fullscreen, onClose }: LyricsPanelProps) 
     setBigCover(undefined);
     if (!fullscreen || !current || current.radioUrl) return;
     let active = true;
-    const swapIn = (url: string | null | undefined) => {
+    let best = 0;
+    const swapIn = (url: string | null | undefined, rank: number) => {
       if (!url) return;
       const img = new Image();
-      img.onload = () => active && setBigCover(url);
+      img.onload = () => {
+        if (!active || rank < best) return;
+        best = rank;
+        setBigCover(url);
+      };
       img.src = url;
     };
     if (auth) {
       void coverArtUrl(auth, current.coverArt ?? current.albumId, 1200).then((url) => {
-        if (active) swapIn(url);
+        if (active) swapIn(url, 1);
       });
     }
     void fetchHiResAlbumArt(current.artist ?? "", current.album ?? "").then((url) => {
-      if (active) swapIn(url);
+      if (active) swapIn(url, 2);
     });
     return () => {
       active = false;
@@ -265,7 +270,7 @@ export function LyricsPanel({ compact, fullscreen, onClose }: LyricsPanelProps) 
             : "Lyrics"}{" "}
           · {lyrics.source === "server" ? "Navidrome" : "LRCLIB"}
           {playing ? "" : " · paused"}
-          {" · press Y again for full screen"}
+          {" "}· press Y again for full screen
         </footer>
       )}
     </div>

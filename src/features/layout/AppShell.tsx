@@ -30,6 +30,13 @@ import {
   IconRadio,
 } from "../player/icons";
 
+import { APP_NAME } from "../../lib/constants";
+import { PLAYLISTS_CHANGED_EVENT } from "../../lib/events";
+import { ResizeHandle, clamp, usePersistedWidth } from "./ResizeHandle";
+import { QuickSearch } from "../quicksearch/QuickSearch";
+
+const NP_EXIT_MS = 340;
+
 const LIBRARY_LINKS = [
   { to: "/library", label: "Albums", Icon: IconAlbum },
   { to: "/favorites", label: "Favorites", Icon: IconHeart },
@@ -37,12 +44,6 @@ const LIBRARY_LINKS = [
   { to: "/radio", label: "Radio", Icon: IconRadio },
   { to: "/downloads", label: "Downloads", Icon: IconDownload },
 ];
-import { APP_NAME } from "../../lib/constants";
-import { PLAYLISTS_CHANGED_EVENT } from "../../lib/events";
-import { ResizeHandle, clamp, usePersistedWidth } from "./ResizeHandle";
-import { QuickSearch } from "../quicksearch/QuickSearch";
-
-const NP_EXIT_MS = 340;
 
 export function AppShell() {
   const { queuePanelOpen, lyricsMode, current, setLyricsMode } = usePlayer();
