@@ -41,6 +41,7 @@ export interface Song {
   replayGain?: ReplayGain;
   /** The user's 1-5 star rating; absent or 0 when unrated. */
   userRating?: number;
+  playCount?: number;
 }
 
 export interface ReplayGain {
@@ -231,6 +232,40 @@ export async function buildAuthParams(auth: AuthConfig): Promise<URLSearchParams
     f: "json",
   });
   return params;
+}
+
+/**
+ * Cover art URLs use one fixed salt instead of a fresh one per call. A new salt
+ * makes every URL unique, so the webview can never cache a cover and re-downloads
+ * every image on every page visit. The salt is not secret (it is in every URL
+ * already), so it is kept in localStorage to keep covers cached across launches.
+ */
+const COVER_SALT_KEY = "drift.coverSalt";
+let coverAuth: { key: string; params: URLSearchParams } | null = null;
+
+function coverSalt(): string {
+  try {
+    const saved = localStorage.getItem(COVER_SALT_KEY);
+    if (saved) return saved;
+    const salt = randomSalt();
+    localStorage.setItem(COVER_SALT_KEY, salt);
+    return salt;
+  } catch {
+    return randomSalt();
+  }
+}
+
+async function stableAuthParams(auth: AuthConfig): Promise<URLSearchParams> {
+  const key = `${auth.serverUrl}\n${auth.username}\n${auth.password}`;
+  if (coverAuth?.key !== key) {
+    const salt = coverSalt();
+    const token = await md5Hex(auth.password + salt);
+    coverAuth = {
+      key,
+      params: new URLSearchParams({ u: auth.username, t: token, s: salt, v: API_VERSION, c: CLIENT, f: "json" }),
+    };
+  }
+  return new URLSearchParams(coverAuth.params);
 }
 
 function base(auth: AuthConfig): string {
@@ -580,7 +615,7 @@ export async function coverArtUrl(
   cacheBust?: number | string,
 ): Promise<string | undefined> {
   if (!id) return undefined;
-  const params = await buildAuthParams(auth);
+  const params = await stableAuthParams(auth);
   params.set("id", id);
   params.set("size", String(size));
   if (cacheBust != null && cacheBust !== "") params.set("_", String(cacheBust));

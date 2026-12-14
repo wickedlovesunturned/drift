@@ -39,3 +39,5 @@ windows = { version = "0.61", features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# Lets drift lower WebView2's memory target while the window is in the background.
+webview2-com = "0.38"

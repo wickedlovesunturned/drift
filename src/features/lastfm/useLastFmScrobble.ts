@@ -4,7 +4,7 @@ import {
   scrobbleTrack,
   updateNowPlaying,
 } from "../../lib/lastfm";
-import { usePlayer } from "../player/PlayerContext";
+import { usePlayer, usePlayerPosition } from "../player/PlayerContext";
 import { useSettings } from "../settings/SettingsContext";
 
 interface TrackState {
@@ -16,7 +16,8 @@ interface TrackState {
 
 export function useLastFmScrobble() {
   const { settings } = useSettings();
-  const { current, playing, positionMs, durationMs } = usePlayer();
+  const { current, playing } = usePlayer();
+  const { positionMs, durationMs } = usePlayerPosition();
   const stateRef = useRef<TrackState | null>(null);
 
   useEffect(() => {

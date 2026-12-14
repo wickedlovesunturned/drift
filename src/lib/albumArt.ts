@@ -27,7 +27,7 @@ interface ItunesAlbum {
   artworkUrl100?: string;
 }
 
-async function fromItunes(artist: string, album: string): Promise<string | null> {
+async function fromItunes(artist: string, album: string, size = ART_SIZE): Promise<string | null> {
   const params = new URLSearchParams({
     term: `${artist} ${album}`,
     entity: "album",
@@ -53,7 +53,7 @@ async function fromItunes(artist: string, album: string): Promise<string | null>
     });
 
   const url = best?.artworkUrl100;
-  return url ? url.replace(/\/\d+x\d+bb\./, `/${ART_SIZE}x${ART_SIZE}bb.`) : null;
+  return url ? url.replace(/\/\d+x\d+bb\./, `/${size}x${size}bb.`) : null;
 }
 
 /** A public HTTPS cover URL for this album, or null. Cached per artist + album. */
@@ -117,5 +117,21 @@ export async function fetchSongLink(artist: string, title: string): Promise<stri
     console.warn("[album-art] song lookup failed", err);
   }
   songCache.set(key, url);
+  return url;
+}
+
+const hiResCache = new Map<string, string | null>();
+
+export async function fetchHiResAlbumArt(artist: string, album: string): Promise<string | null> {
+  if (!artist.trim() || !album.trim()) return null;
+  const key = `${artist}\u0000${album}`.toLowerCase();
+  if (hiResCache.has(key)) return hiResCache.get(key) ?? null;
+  let url: string | null = null;
+  try {
+    url = await fromItunes(artist, album, 2000);
+  } catch {
+    url = null;
+  }
+  hiResCache.set(key, url);
   return url;
 }

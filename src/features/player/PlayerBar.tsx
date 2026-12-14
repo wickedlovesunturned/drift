@@ -1,4 +1,4 @@
-import { usePlayer } from "./PlayerContext";
+import { usePlayer, usePlayerPosition, type PlayerTrack } from "./PlayerContext";
 import { Cover } from "../library/Cover";
 import { useFavorites } from "../library/FavoritesContext";
 import { APP_NAME } from "../../lib/constants";
@@ -15,8 +15,7 @@ import {
   IconLyrics,
   IconRepeat,
   IconShuffle,
-  IconSpeaker,
-  IconSpeakerMute,
+  IconVolume,
   IconStar,
   IconStarFilled,
 } from "./icons";
@@ -30,8 +29,6 @@ export function PlayerBar() {
     repeat,
     queuePanelOpen,
     lyricsMode,
-    positionMs,
-    durationMs,
     volume,
     toggle,
     next,
@@ -43,13 +40,13 @@ export function PlayerBar() {
     cycleRepeat,
     toggleQueuePanel,
     cycleLyricsMode,
+    setLyricsMode,
     removeCurrentFromQueue,
   } = usePlayer();
   const { isFavorite, toggleFavorite } = useFavorites();
   const openSongMenu = useSongMenu();
 
   const favorite = isFavorite(current?.id);
-  const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
   const volumePercent = Math.round(volume * 100);
   const subtitle = [current?.artist, current?.album].filter(Boolean).join(" - ");
   const lyricsActive = lyricsMode !== "off";
@@ -109,11 +106,20 @@ export function PlayerBar() {
           className="now-module-body"
           onContextMenu={(e) => current && openSongMenu(e, [current], { remove: { label: "Remove from queue", run: removeCurrentFromQueue } })}
         >
-          {current?.coverUrl ? (
-            <Cover src={current.coverUrl} className="now-cover" alt="" />
-          ) : (
-            <div className="cover-fallback now-cover" />
-          )}
+          <button
+            type="button"
+            className="now-cover-btn"
+            onClick={() => setLyricsMode(lyricsMode === "full" ? "off" : "full")}
+            disabled={!current}
+            aria-label={lyricsMode === "full" ? "Close now playing" : "Open now playing"}
+            title={lyricsMode === "full" ? "Close now playing" : "Now playing"}
+          >
+            {current?.coverUrl ? (
+              <Cover src={current.coverUrl} className="now-cover" alt="" />
+            ) : (
+              <div className="cover-fallback now-cover" />
+            )}
+          </button>
           <div className="now-module-text" key={current?.id ?? "idle"}>
             <div className="now-title-row">
               <span className="title">{current?.title ?? APP_NAME}</span>
@@ -133,19 +139,7 @@ export function PlayerBar() {
             {favorite ? <IconStarFilled size={15} /> : <IconStar size={15} />}
           </button>
         </div>
-        <div className="now-progress">
-          <input
-            type="range"
-            className="progress-range"
-            min={0}
-            max={Math.max(durationMs, 1)}
-            value={Math.min(positionMs, durationMs || 0)}
-            disabled={!current || Boolean(current.radioUrl)}
-            style={{ ["--progress" as string]: `${progress * 100}%` }}
-            onChange={(e) => seek(Number(e.target.value))}
-            aria-label="Seek"
-          />
-        </div>
+        <SeekBar current={current} seek={seek} />
       </div>
 
       <div className="player-utils">
@@ -157,7 +151,7 @@ export function PlayerBar() {
           onWheel={(e) => adjustVolume(e.deltaY < 0 ? 1 : -1)}
           title={`Volume ${volumePercent}%`}
         >
-          {volumePercent === 0 ? <IconSpeakerMute size={15} /> : <IconSpeaker size={15} />}
+          <IconVolume size={18} level={volume} />
           <input
             type="range"
             min={0}
@@ -205,5 +199,26 @@ export function PlayerBar() {
         </button>
       </div>
     </header>
+  );
+}
+
+/** Only this redraws on every position tick, not the whole player bar. */
+function SeekBar({ current, seek }: { current: PlayerTrack | null; seek: (ms: number) => void }) {
+  const { positionMs, durationMs } = usePlayerPosition();
+  const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+  return (
+    <div className="now-progress">
+      <input
+        type="range"
+        className="progress-range"
+        min={0}
+        max={Math.max(durationMs, 1)}
+        value={Math.min(positionMs, durationMs || 0)}
+        disabled={!current || Boolean(current.radioUrl)}
+        style={{ ["--progress" as string]: `${progress * 100}%` }}
+        onChange={(e) => seek(Number(e.target.value))}
+        aria-label="Seek"
+      />
+    </div>
   );
 }

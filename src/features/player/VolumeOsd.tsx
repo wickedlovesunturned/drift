@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePlayer } from "./PlayerContext";
-import { IconSpeaker, IconSpeakerMute } from "./icons";
+import { IconVolume } from "./icons";
 
 const VISIBLE_MS = 1400;
 
@@ -20,7 +20,7 @@ export function VolumeOsd() {
 
   return (
     <div className={`volume-osd${visible ? " show" : ""}`} aria-hidden={!visible}>
-      {percent === 0 ? <IconSpeakerMute size={18} /> : <IconSpeaker size={18} />}
+      <IconVolume size={18} level={percent / 100} />
       <div className="volume-osd-track">
         <div className="volume-osd-fill" style={{ width: `${percent}%` }} />
       </div>
