@@ -52,7 +52,7 @@ export function FavoritesPage() {
 
       {!loading && songs.length === 0 && !error && (
         <p className="empty">
-          Nothing here yet. Tap the star next to a playing song to add it.
+          Nothing here yet. Tap the heart next to a playing song to add it.
         </p>
       )}
 

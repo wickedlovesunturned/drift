@@ -68,12 +68,21 @@ function WrappedPreviewShortcut() {
   return null;
 }
 
-export default function App() {
-  const { loading, configured } = useSettings();
+/**
+ * Scrobbling, history and Discord follow the playback position, which ticks
+ * several times a second. Keeping them in their own leaf component means those
+ * ticks don't re-render the whole app.
+ */
+function PlaybackEffects() {
   useDiscordPresence();
   useLastFmScrobble();
   usePlayHistory();
   useScrobbling();
+  return null;
+}
+
+export default function App() {
+  const { loading, configured } = useSettings();
   useConnectivity();
 
   return (
@@ -90,6 +99,7 @@ export default function App() {
       ) : (
         <>
           <SessionRouteSync />
+          <PlaybackEffects />
           <WrappedPreviewShortcut />
           <Routes>
             <Route element={<AppShell />}>

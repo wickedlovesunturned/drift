@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSettings } from "../settings/SettingsContext";
 import { getGenres, type Genre } from "../../lib/subsonic/client";
@@ -31,15 +31,18 @@ export function GenresPage() {
     };
   }, [auth]);
 
+  // Typing and sorting stay instant; the grid catches up right after.
+  const deferredFilter = useDeferredValue(filter);
+  const deferredSort = useDeferredValue(sort);
   const shown = useMemo(() => {
-    const q = filter.trim().toLowerCase();
+    const q = deferredFilter.trim().toLowerCase();
     const list = (genres ?? []).filter((g) => !q || g.value.toLowerCase().includes(q));
     return list.sort((a, b) =>
-      sort === "name"
+      deferredSort === "name"
         ? a.value.localeCompare(b.value)
         : (b.albumCount ?? 0) - (a.albumCount ?? 0) || a.value.localeCompare(b.value),
     );
-  }, [genres, filter, sort]);
+  }, [genres, deferredFilter, deferredSort]);
 
   return (
     <div>
@@ -73,20 +76,25 @@ export function GenresPage() {
       )}
       <div className="genre-grid">
         {shown.map((g) => (
-          <Link
-            key={g.value}
-            className="genre-tile"
-            to={`/genre/${encodeURIComponent(g.value)}`}
-            style={{ ["--genre-hue" as string]: genreHue(g.value) }}
-          >
-            <span className="genre-name">{g.value}</span>
-            <span className="genre-count">
-              {g.albumCount ?? 0} album{g.albumCount === 1 ? "" : "s"} · {g.songCount ?? 0} song
-              {g.songCount === 1 ? "" : "s"}
-            </span>
-          </Link>
+          <GenreTile key={g.value} genre={g} />
         ))}
       </div>
     </div>
   );
 }
+
+const GenreTile = memo(function GenreTile({ genre: g }: { genre: Genre }) {
+  return (
+    <Link
+      className="genre-tile"
+      to={`/genre/${encodeURIComponent(g.value)}`}
+      style={{ ["--genre-hue" as string]: genreHue(g.value) }}
+    >
+      <span className="genre-name">{g.value}</span>
+      <span className="genre-count">
+        {g.albumCount ?? 0} album{g.albumCount === 1 ? "" : "s"} · {g.songCount ?? 0} song
+        {g.songCount === 1 ? "" : "s"}
+      </span>
+    </Link>
+  );
+});

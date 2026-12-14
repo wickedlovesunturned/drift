@@ -884,6 +884,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "url",
+ "webview2-com",
  "windows",
 ]
 
