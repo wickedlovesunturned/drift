@@ -30,8 +30,9 @@ No server is baked in: on first launch you point drift at your own instance and 
 <tr>
 <td width="50%" valign="top">
 
-### 🎧 Listening
-- Home, Albums, Favorites, Playlists and artist pages, with search across the whole library
+### Listening
+- A home page with **Quick picks** built from what you play, plus shelves for recent, new and most-played albums
+- Albums, Favorites, Genres, Playlists and artist pages, with search across the whole library
 - Shuffle, repeat, seek, and a resizable **Playing Next** queue
 - **Auto DJ** keeps the music going with similar tracks, the same genre, or random picks
 - **Sleep timer**, a volume overlay, and Navidrome jukebox playback if your account allows it
@@ -40,7 +41,7 @@ No server is baked in: on first launch you point drift at your own instance and 
 </td>
 <td width="50%" valign="top">
 
-### ✨ Extras
+### Extras
 - **Synced lyrics** (LRC) from Navidrome with an [LRCLIB](https://lrclib.net) fallback; click a line to seek
 - **Themes**: dark, light, or your own multi-color gradient and accent
 - **Discord Rich Presence** with album art and timestamps
@@ -52,16 +53,17 @@ No server is baked in: on first launch you point drift at your own instance and 
 </tr>
 </table>
 
-<img src="docs/images/screenshot-album.png" alt="Album page with the Playing Next queue open" width="100%">
+<img src="docs/images/screenshot-album.png" alt="Album page" width="100%">
 
-### Lyrics that follow along
+### Now playing
 
-Press <kbd>Y</kbd> for the lyrics panel, and <kbd>Y</kbd> again for full screen. Synced lines
-highlight as the song plays and you can click any line to jump there. If the timing is a little
-off, nudge it with the **±0.5s** controls. drift checks your Navidrome server first, then
-LRCLIB.
+Click the cover in the player bar, or press <kbd>Y</kbd> twice, for a full-screen view with big
+artwork and synced lyrics. Lines highlight as the song plays and you can click any line to jump
+there. The controls sit along the bottom like a TV player and fade away when the mouse is still.
+drift looks for lyrics on your Navidrome server first, then LRCLIB, and pulls a high-resolution
+cover when it can find one.
 
-<img src="docs/images/screenshot-lyrics.png" alt="Synced lyrics panel" width="100%">
+<img src="docs/images/screenshot-now-playing.png" alt="Full-screen now playing with synced lyrics" width="100%">
 
 ### Make it yours
 
@@ -70,16 +72,7 @@ color under **Settings → Appearance**. The gradient glows through the whole wi
 
 <img src="docs/images/themes.png" alt="Dark, light and custom gradient themes" width="100%">
 
-<img src="docs/images/screenshot-playlist.png" alt="Playlist page with a warm custom theme" width="100%">
-
-### drift Wrapped
-
-Every December, drift turns your listening history into a story: top artists, top songs, how many
-days you pressed play, your longest streak, and a share card at the end. It is built from your own
-local play history, so nothing leaves your machine. Each year's Wrapped is out from December 1
-through January 30, starting with 2027 (the first year drift has a full history for).
-
-<img src="docs/images/wrapped.png" alt="drift Wrapped slides" width="100%">
+<img src="docs/images/screenshot-playlist.png" alt="Playlist page with the Playing Next queue open" width="100%">
 
 ## Install
 
@@ -103,13 +96,13 @@ drift **updates itself**. When a new release is out, a prompt appears above the 
 | <kbd>←</kbd> / <kbd>→</kbd> | Seek 5 seconds |
 | <kbd>J</kbd> / <kbd>L</kbd> | Seek 10 seconds |
 | <kbd>Ctrl</kbd> + <kbd>←</kbd> / <kbd>→</kbd>, or <kbd>P</kbd> / <kbd>N</kbd> | Previous / next track |
-| <kbd>↑</kbd> / <kbd>↓</kbd> | Volume by 5 |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Volume by 5% (the mouse wheel over the volume moves 1%) |
 | <kbd>M</kbd> | Mute |
 | <kbd>S</kbd> | Shuffle |
 | <kbd>R</kbd> | Repeat mode |
 | <kbd>F</kbd> | Favorite current song |
 | <kbd>Q</kbd> | Toggle Playing Next panel |
-| <kbd>Y</kbd> | Toggle lyrics panel |
+| <kbd>Y</kbd> | Lyrics panel, then full-screen now playing |
 
 ## Integrations
 
